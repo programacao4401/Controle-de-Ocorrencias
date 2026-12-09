@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#2563eb" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ocorrências" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>Controle de Ocorrências</title>
+<style>
+  :root{
+    --cor-fundo: #f5f6f8;
+    --cor-texto: #1a1a1a;
+    --cor-cartao: #ffffff;
+    --cor-borda: #e0e2e6;
+    --cor-primaria: #2563eb;
+    --cor-primaria-texto: #ffffff;
+    --cor-secundaria: #eef0f3;
+    --cor-secundaria-texto: #1a1a1a;
+    --cor-tag-aberta-fundo: #fff4e5;
+    --cor-tag-aberta-texto: #b45309;
+    --cor-tag-encerrada-fundo: #e7f7ec;
+    --cor-tag-encerrada-texto: #1e7a3d;
+    --cor-ajuda: #6b7280;
+    --fonte: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --cor-fundo: #16181c;
+      --cor-texto: #e8e9eb;
+      --cor-cartao: #202226;
+      --cor-borda: #33363b;
+      --cor-secundaria: #2a2d32;
+      --cor-secundaria-texto: #e8e9eb;
+      --cor-tag-aberta-fundo: #3a2c10;
+      --cor-tag-aberta-texto: #f2b04a;
+      --cor-tag-encerrada-fundo: #113322;
+      --cor-tag-encerrada-texto: #5fd68c;
+      --cor-ajuda: #9aa0a6;
+    }
+  }
+  :root[data-theme="dark"]{
+    --cor-fundo: #16181c;
+    --cor-texto: #e8e9eb;
+    --cor-cartao: #202226;
+    --cor-borda: #33363b;
+    --cor-secundaria: #2a2d32;
+    --cor-secundaria-texto: #e8e9eb;
+    --cor-tag-aberta-fundo: #3a2c10;
+    --cor-tag-aberta-texto: #f2b04a;
+    --cor-tag-encerrada-fundo: #113322;
+    --cor-tag-encerrada-texto: #5fd68c;
+    --cor-ajuda: #9aa0a6;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: var(--fonte); background: var(--cor-fundo); color: var(--cor-texto); }
+  #app { max-width: 640px; margin: 0 auto; padding: 0 12px 80px; }
+
+  header.topo { position: sticky; top:0; background: var(--cor-fundo); padding: 12px 0; border-bottom: 1px solid var(--cor-borda); z-index: 5; }
+  header.topo h1{ margin:0; font-size:1.2rem; }
+  header.topo p{ margin:2px 0 0; font-size:0.78rem; color: var(--cor-ajuda); }
+
+  .topo-acoes{ margin: 12px 0; }
+  .botao-primario{ background: var(--cor-primaria); color: var(--cor-primaria-texto); border:none; padding: 11px 16px; border-radius: 8px; font-size:0.95rem; cursor:pointer; width: 100%; }
+  .botao-secundario{ background: var(--cor-secundaria); color: var(--cor-secundaria-texto); border:none; padding:11px 16px; border-radius:8px; font-size:0.95rem; cursor:pointer; width:100%; }
+  .botao-voltar{ background:none; border:none; color: var(--cor-primaria); font-size:0.95rem; padding:12px 0 4px; cursor:pointer; }
+
+  .lista-cards{ display:flex; flex-direction:column; gap:10px; }
+  .card{ background: var(--cor-cartao); border:1px solid var(--cor-borda); border-radius:10px; padding:12px; cursor:pointer; }
+  .card-cabecalho{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+  .card-acoes{ display:flex; align-items:center; gap:8px; }
+  .botao-excluir{ background:none; border:none; font-size:1rem; line-height:1; cursor:pointer; padding:2px 4px; opacity:0.75; }
+  .botao-excluir:hover{ opacity:1; }
+  .linha-adicionar{ display:flex; gap:8px; margin-bottom:10px; }
+  .linha-adicionar .input-texto{ flex:1; }
+  .linha-adicionar .botao-primario{ width:auto; padding:9px 14px; white-space:nowrap; }
+  select.input-texto{ appearance: auto; }
+  .card-linha{ font-size:0.88rem; color: var(--cor-texto); margin-top:2px; word-break: break-word; }
+  .vazio{ color: var(--cor-ajuda); text-align:center; padding: 28px 0; }
+
+  .tag{ font-size:0.72rem; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .tag-aberta{ background: var(--cor-tag-aberta-fundo); color: var(--cor-tag-aberta-texto); }
+  .tag-encerrada{ background: var(--cor-tag-encerrada-fundo); color: var(--cor-tag-encerrada-texto); }
+
+  .cabecalho-detalhe{ background: var(--cor-cartao); border:1px solid var(--cor-borda); border-radius:10px; padding:14px; margin-bottom: 14px; }
+  .cabecalho-detalhe h2{ margin:0 0 8px; word-break: break-word; }
+  .cabecalho-detalhe .botao-secundario{ margin-top:10px; width:auto; padding:8px 14px; }
+
+  label{ display:block; font-size:0.82rem; margin: 10px 0 4px; color: var(--cor-ajuda); }
+  .input-texto, textarea, .input-data{ width:100%; padding:9px 10px; border:1px solid var(--cor-borda); border-radius:8px; font-size:0.95rem; background: var(--cor-cartao); color: var(--cor-texto); font-family: inherit; }
+  textarea{ resize: vertical; }
+  .campo-data-linha{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .campo-data-linha .input-data{ flex:1; min-width:150px; }
+  .checkbox-linha{ display:flex; align-items:center; gap:6px; font-size:0.82rem; color: var(--cor-texto); white-space:nowrap; }
+  .ajuda{ font-size:0.78rem; color: var(--cor-ajuda); margin:4px 0 0; }
+
+  .modal-acoes{ display:flex; gap:8px; margin-top:18px; }
+
+  #modal-overlay{ position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
+  #modal-overlay.aberto{ display:flex; }
+  #modal-caixa{ background: var(--cor-cartao); color: var(--cor-texto); width:100%; max-width:480px; max-height:90vh; overflow-y:auto; border-radius:16px 16px 0 0; padding:18px; }
+  @media (min-width: 600px){
+    #modal-overlay{ align-items:center; }
+    #modal-caixa{ border-radius:16px; }
+  }
+  #modal-caixa h3{ margin-top:0; }
+
+  .erro{ color:#b91c1c; text-align:center; padding: 28px 12px; }
+
+  .sync-linha{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; }
+  #sync-status{ font-size:0.78rem; color: var(--cor-ajuda); }
+  #sync-status.sync-ok::before{ content:"● "; color:#1e7a3d; }
+  #sync-status.sync-erro::before{ content:"● "; color:#b91c1c; }
+  #sync-status.sync-offline::before{ content:"● "; color:#b45309; }
+  #sync-status.sync-trabalhando::before{ content:"● "; color: var(--cor-primaria); }
+  .sync-botao{ background: var(--cor-secundaria); color: var(--cor-secundaria-texto); border:none; padding:6px 12px; border-radius:8px; font-size:0.8rem; cursor:pointer; white-space:nowrap; }
+  .sync-botao:disabled{ opacity:0.6; cursor:default; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topo">
+    <h1>🗂️ Controle de Ocorrências</h1>
+    <div class="sync-linha">
+      <span id="sync-status">Dados salvos neste aparelho</span>
+      <button id="sync-botao" class="sync-botao" onclick="clicarSincronizar()" hidden>Sincronizar</button>
+    </div>
+  </header>
+  <div id="conteudo">
+    <p class="vazio">Carregando...</p>
+  </div>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal-caixa">
+    <h3 id="modal-titulo"></h3>
+    <div id="modal-corpo"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script src="drive-sync.js"></script>
+<script>
+
+// ------------------------------------------------------------------
+// Banco de dados local (salvo no aparelho, sem login)
+// ------------------------------------------------------------------
+
+// Dados iniciais (copia do banco compartilhado). Carregados na primeira abertura e atualizados quando a versao dos dados muda.
+const SEED_INICIAL = {};
+
+function criarBancoLocal(){
+  const CHAVE = 'controle_ocorrencias_v1';
+  const CHAVE_META = CHAVE + '_meta';
+  let memoria = {};
+  let metaMemoria = {};
+  let usaStorage = true;
+  const listeners = new Set();
+  const ouvintesLocais = new Set();
+
+  try {
+    localStorage.setItem('__teste__', '1');
+    localStorage.removeItem('__teste__');
+  } catch (e) { usaStorage = false; }
+
+  // Primeira abertura: começa vazio (ou com SEED_INICIAL, se houver). Os dados reais
+  // vêm do Google Drive ou de "Restaurar backup"; nada de dados da empresa fica no código.
+  try {
+    if (usaStorage && localStorage.getItem(CHAVE) === null) {
+      const semente = clone(SEED_INICIAL);
+      gravar(semente);
+      const m = {};
+      Object.keys(semente).forEach(k => { m[k] = { t: 1 }; });
+      gravarMeta(m);
+    }
+  } catch (e) {}
+
+  function clone(v){ return JSON.parse(JSON.stringify(v)); }
+  function novoId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  function ler(){
+    if (!usaStorage) return memoria;
+    try {
+      const t = localStorage.getItem(CHAVE);
+      return t ? JSON.parse(t) : {};
+    } catch (e) { usaStorage = false; return memoria; }
+  }
+  function gravar(dados){
+    memoria = dados;
+    if (!usaStorage) return;
+    try { localStorage.setItem(CHAVE, JSON.stringify(dados)); } catch (e) { usaStorage = false; }
+  }
+  function notificar(){
+    listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  }
+  window.addEventListener('storage', ev => { if (ev.key === CHAVE) notificar(); });
+
+  // Data de alteração por registro (t) e marca de exclusão (d), usadas para mesclar
+  // as alterações de vários aparelhos na sincronização com o Drive.
+  function lerMeta(){
+    if (!usaStorage) return metaMemoria;
+    try {
+      const t = localStorage.getItem(CHAVE_META);
+      return t ? JSON.parse(t) : {};
+    } catch (e) { return metaMemoria; }
+  }
+  function gravarMeta(m){
+    metaMemoria = m;
+    if (!usaStorage) return;
+    try { localStorage.setItem(CHAVE_META, JSON.stringify(m)); } catch (e) {}
+  }
+  function marcar(paths, apagado){
+    const m = lerMeta();
+    const t = Date.now();
+    paths.forEach(p => { m[p] = apagado ? { t: t, d: 1 } : { t: t }; });
+    gravarMeta(m);
+  }
+  function avisarMudancaLocal(){
+    ouvintesLocais.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  }
+
+  function snapDoc(path, dados){
+    const d = dados[path];
+    return {
+      exists: d !== undefined,
+      id: path.split('/').pop(),
+      data: () => (d === undefined ? undefined : clone(d))
+    };
+  }
+  function filhos(colPath, dados){
+    const prefixo = colPath + '/';
+    const n = colPath.split('/').length + 1;
+    return Object.keys(dados)
+      .filter(k => k.startsWith(prefixo) && k.split('/').length === n)
+      .map(k => ({ id: k.split('/').pop(), dados: dados[k] }));
+  }
+
+  function docRef(path){
+    return {
+      path: path,
+      id: path.split('/').pop(),
+      async get(){ return snapDoc(path, ler()); },
+      async set(data){ const d = ler(); d[path] = clone(data); gravar(d); marcar([path]); notificar(); avisarMudancaLocal(); },
+      async update(data){
+        const d = ler();
+        if (d[path] === undefined) throw new Error('Registro não encontrado.');
+        d[path] = Object.assign({}, d[path], clone(data));
+        gravar(d); marcar([path]); notificar(); avisarMudancaLocal();
+      },
+      async delete(){ const d = ler(); delete d[path]; gravar(d); marcar([path], true); notificar(); avisarMudancaLocal(); },
+      collection(nome){ return colRef(path + '/' + nome); },
+      onSnapshot(cb){
+        const fn = () => cb(snapDoc(path, ler()));
+        listeners.add(fn);
+        setTimeout(fn, 0);
+        return () => listeners.delete(fn);
+      }
+    };
+  }
+
+  function colRef(path, opts){
+    opts = opts || { filtros: [], ordem: null, lim: null };
+    function executar(){
+      let itens = filhos(path, ler());
+      opts.filtros.forEach(f => { itens = itens.filter(i => i.dados[f.campo] === f.valor); });
+      if (opts.ordem) {
+        const campo = opts.ordem.campo;
+        const dir = opts.ordem.dir;
+        itens.sort((a, b) => {
+          const x = a.dados[campo];
+          const y = b.dados[campo];
+          let r;
+          if (typeof x === 'number' && typeof y === 'number') r = x - y;
+          else r = String(x === undefined || x === null ? '' : x).localeCompare(String(y === undefined || y === null ? '' : y), 'pt-BR', { numeric: true });
+          return dir === 'desc' ? -r : r;
+        });
+      }
+      if (opts.lim) itens = itens.slice(0, opts.lim);
+      return { docs: itens.map(i => ({ id: i.id, data: () => clone(i.dados) })) };
+    }
+    return {
+      doc(id){ return docRef(path + '/' + id); },
+      async add(data){
+        const id = novoId();
+        const d = ler();
+        d[path + '/' + id] = clone(data);
+        gravar(d); marcar([path + '/' + id]); notificar(); avisarMudancaLocal();
+        return docRef(path + '/' + id);
+      },
+      where(campo, op, valor){
+        return colRef(path, { filtros: opts.filtros.concat([{ campo: campo, valor: valor }]), ordem: opts.ordem, lim: opts.lim });
+      },
+      orderBy(campo, dir){
+        return colRef(path, { filtros: opts.filtros, ordem: { campo: campo, dir: dir || 'asc' }, lim: opts.lim });
+      },
+      limit(n){
+        return colRef(path, { filtros: opts.filtros, ordem: opts.ordem, lim: n });
+      },
+      async get(){ return executar(); },
+      onSnapshot(cb){
+        const fn = () => cb(executar());
+        listeners.add(fn);
+        setTimeout(fn, 0);
+        return () => listeners.delete(fn);
+      }
+    };
+  }
+
+  return {
+    doc: docRef,
+    collection: colRef,
+    usaStorage: () => usaStorage,
+    exportar(){ return clone(ler()); },
+    importar(obj){
+      const d = ler();
+      Object.keys(obj).forEach(k => { d[k] = clone(obj[k]); });
+      gravar(d);
+      marcar(Object.keys(obj));
+      notificar();
+      avisarMudancaLocal();
+    },
+    // Usados pela sincronização com o Drive (drive-sync.js)
+    estadoSync(){ return { dados: clone(ler()), meta: clone(lerMeta()) }; },
+    aplicarMesclagem(res){
+      gravar(clone(res.dados));
+      gravarMeta(clone(res.meta));
+      notificar();
+    },
+    aoMudarLocal(fn){ ouvintesLocais.add(fn); return () => ouvintesLocais.delete(fn); }
+  };
+}
+
+function salvarArquivo(nome, blob){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function exportarBackup(){
+  const conteudo = JSON.stringify({ versao: 1, geradoEm: new Date().toISOString(), dados: db.exportar() }, null, 2);
+  salvarArquivo('backup_ocorrencias_' + timestampArquivo() + '.json', new Blob([conteudo], { type: 'application/json' }));
+}
+
+function importarBackup(input){
+  const arquivo = input.files && input.files[0];
+  if (!arquivo) return;
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    try {
+      const obj = JSON.parse(leitor.result);
+      if (!obj || typeof obj.dados !== 'object' || obj.dados === null) throw new Error('Arquivo de backup inválido.');
+      if (!confirm('Restaurar o backup? Registros com o mesmo identificador serão substituídos; os demais são mantidos.')) { input.value = ''; return; }
+      db.importar(obj.dados);
+      alert('Backup restaurado.');
+    } catch (e) {
+      alert('Não foi possível restaurar: ' + (e && e.message ? e.message : e));
+    }
+    input.value = '';
+  };
+  leitor.readAsText(arquivo);
+}
+
+let db = null;
+let estado = { view: 'home', ocorrenciaId: null, ocorrencias: [], ocorrenciaAtual: null, intervencoes: [], maquinas: [], departamentos: [] };
+let unsub = { ocorrencias: null, ocorrenciaAtual: null, intervencoes: null, maquinas: null, departamentos: null };
+let camposDataAtivos = {};
+
+function escapeHtml(valor){
+  if (valor === undefined || valor === null) return '';
+  return String(valor).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function formatarDataAtual(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function validarFormatoData(texto){
+  return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(texto);
+}
+
+// ------------------------------------------------------------------
+// Campo de data reutilizável (auto / manual)
+// ------------------------------------------------------------------
+
+function campoDataHTML(id, rotulo, autoDefault, valorManualInicial){
+  valorManualInicial = valorManualInicial || '';
+  return '' +
+    '<div class="campo-data" data-campo="' + id + '">' +
+      '<label>' + escapeHtml(rotulo) + '</label>' +
+      '<div class="campo-data-linha">' +
+        '<input type="text" id="' + id + '-input" class="input-data" placeholder="dd/mm/aaaa hh:mm" value="' + escapeHtml(valorManualInicial) + '">' +
+        '<label class="checkbox-linha">' +
+          '<input type="checkbox" id="' + id + '-auto" ' + (autoDefault ? 'checked' : '') + '> Usar data/hora atual' +
+        '</label>' +
+      '</div>' +
+    '</div>';
+}
+
+function ativarCampoData(id, autoDefault){
+  const input = document.getElementById(id + '-input');
+  const checkbox = document.getElementById(id + '-auto');
+  let timer = null;
+
+  function ligarAuto(){
+    input.value = formatarDataAtual();
+    input.disabled = true;
+    timer = setInterval(() => { input.value = formatarDataAtual(); }, 1000);
+  }
+  function desligarAuto(){
+    if (timer) { clearInterval(timer); timer = null; }
+    input.disabled = false;
+  }
+
+  checkbox.addEventListener('change', () => {
+    if (checkbox.checked) {
+      ligarAuto();
+    } else {
+      desligarAuto();
+      input.value = '';
+      input.focus();
+    }
+  });
+
+  if (autoDefault) {
+    ligarAuto();
+  } else {
+    input.disabled = false;
+  }
+
+  return {
+    obterValor(){
+      if (checkbox.checked) return formatarDataAtual();
+      const texto = input.value.trim();
+      if (!texto) return null;
+      if (!validarFormatoData(texto)) {
+        const rotuloEl = document.querySelector('[data-campo="' + id + '"] label');
+        const rotulo = rotuloEl ? rotuloEl.textContent : 'data';
+        throw new Error('Data/hora inválida em "' + rotulo + '". Use o formato dd/mm/aaaa hh:mm, por exemplo 14/09/2026 08:30.');
+      }
+      return texto;
+    },
+    limparTimer(){ if (timer) clearInterval(timer); }
+  };
+}
+
+// ------------------------------------------------------------------
+// Inicialização e assinaturas do banco de dados
+// ------------------------------------------------------------------
+
+async function iniciarApp(){
+  db = criarBancoLocal();
+  if (!db.usaStorage()) {
+    alert('Este navegador não permite salvar dados no aparelho (talvez esteja em aba anônima). Os dados serão perdidos ao fechar a página. Use "Salvar backup" com frequência.');
+  }
+  assinarListas();
+  assinarOcorrencias();
+  renderHome();
+  if (window.DriveSync) DriveSync.iniciar(db);
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker não registrado:', e));
+  }
+}
+
+function clicarSincronizar(){
+  if (window.DriveSync) DriveSync.sincronizar(true);
+}
+
+// ------------------------------------------------------------------
+// Relatório Excel (geral: todas as ocorrências e intervenções)
+// ------------------------------------------------------------------
+
+function timestampArquivo(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+}
+
+async function gerarRelatorioExcel(botao){
+  if (typeof XLSX === 'undefined') { alert('A biblioteca de geração de Excel ainda não carregou. Aguarde alguns segundos e tente novamente.'); return; }
+
+  const textoOriginal = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = 'Gerando relatório...';
+
+  try {
+    const ocorrenciasSnap = await db.collection('ocorrencias').orderBy('codigo').get();
+    const ocorrencias = ocorrenciasSnap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+
+    const linhasOcorrencias = ocorrencias.map(o => [o.codigo || '', o.maquina || '', o.responsavel || '', o.dataInicio || '', o.dataTermino || '']);
+
+    const linhasIntervencoes = [];
+    for (const o of ocorrencias) {
+      const snapInt = await db.doc('ocorrencias/' + o.id).collection('intervencoes').get();
+      snapInt.docs.forEach(d => {
+        const i = d.data();
+        linhasIntervencoes.push([o.codigo || '', i.descricao || '', i.departamento || '', i.responsavel || '', i.dataInicio || '', i.dataTermino || '', i.observacoes || '']);
+      });
+    }
+
+    const wb = XLSX.utils.book_new();
+    const wsOcorrencias = XLSX.utils.aoa_to_sheet([['Codigo', 'Maquina', 'Responsavel', 'Data Inicio', 'Data Termino']].concat(linhasOcorrencias));
+    XLSX.utils.book_append_sheet(wb, wsOcorrencias, 'Ocorrencias');
+    const wsIntervencoes = XLSX.utils.aoa_to_sheet([['Codigo Ocorrencia', 'Descricao', 'Departamento', 'Responsavel', 'Data Inicio', 'Data Termino', 'Observacoes']].concat(linhasIntervencoes));
+    XLSX.utils.book_append_sheet(wb, wsIntervencoes, 'Intervencoes');
+
+    const arrayBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const blob = new Blob([arrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+    salvarArquivo('relatorio_ocorrencias_' + timestampArquivo() + '.xlsx', blob);
+  } catch (e) {
+    if (e && e.code === 'declined') {
+      // viewer cancelou o download, nada a fazer
+    } else {
+      alert('Não foi possível gerar o relatório: ' + (e && e.message ? e.message : e));
+    }
+  } finally {
+    botao.disabled = false;
+    botao.textContent = textoOriginal;
+  }
+}
+
+function assinarListas(){
+  unsub.maquinas = db.doc('listas/maquinas').onSnapshot(snap => {
+    estado.maquinas = (snap.exists && snap.data().valores) || [];
+    if (estado.view === 'listas') renderListas();
+  });
+  unsub.departamentos = db.doc('listas/departamentos').onSnapshot(snap => {
+    estado.departamentos = (snap.exists && snap.data().valores) || [];
+    if (estado.view === 'listas') renderListas();
+  });
+}
+
+async function adicionarValorLista(caminho, valor){
+  valor = (valor || '').trim();
+  if (!valor) return;
+  const ref = db.doc(caminho);
+  const snap = await ref.get();
+  const atuais = (snap.exists && snap.data().valores) || [];
+  if (atuais.some(v => v.toLowerCase() === valor.toLowerCase())) return;
+  const novos = atuais.concat([valor]).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (snap.exists) {
+    await ref.update({ valores: novos });
+  } else {
+    await ref.set({ valores: novos });
+  }
+}
+
+function assinarOcorrencias(){
+  unsub.ocorrencias = db.collection('ocorrencias').orderBy('codigo').onSnapshot(snap => {
+    estado.ocorrencias = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (estado.view === 'home') renderHome();
+  }, e => console.error(e));
+}
+
+function limparAssinaturaDetalhe(){
+  if (unsub.ocorrenciaAtual) { unsub.ocorrenciaAtual(); unsub.ocorrenciaAtual = null; }
+  if (unsub.intervencoes) { unsub.intervencoes(); unsub.intervencoes = null; }
+}
+
+// ------------------------------------------------------------------
+// Tela Home: lista de Ocorrências Macro
+// ------------------------------------------------------------------
+
+function renderHome(){
+  limparAssinaturaDetalhe();
+  estado.view = 'home';
+  estado.ocorrenciaId = null;
+
+  const cards = estado.ocorrencias.map(cardOcorrenciaHTML).join('') || '<p class="vazio">Nenhuma ocorrência cadastrada ainda.</p>';
+  document.getElementById('conteudo').innerHTML =
+    '<div class="topo-acoes"><button class="botao-primario" onclick="abrirModalNovaOcorrencia()">+ Nova Ocorrência Macro</button></div>' +
+    '<div class="topo-acoes"><button class="botao-secundario" onclick="gerarRelatorioExcel(this)">⬇ Gerar Relatório Excel (Geral)</button></div>' +
+    '<div class="topo-acoes"><button class="botao-secundario" onclick="abrirGerenciarListas()">⚙ Gerenciar Máquinas e Departamentos</button></div>' +
+    '<div class="topo-acoes" style="display:flex; gap:8px;"><button class="botao-secundario" onclick="exportarBackup()">💾 Salvar backup</button><button class="botao-secundario" onclick="document.getElementById(\'arquivo-backup\').click()">📂 Restaurar backup</button></div>' +
+    '<input type="file" id="arquivo-backup" accept="application/json,.json" style="display:none" onchange="importarBackup(this)">' +
+    '<div class="lista-cards">' + cards + '</div>';
+}
+
+function cardOcorrenciaHTML(o){
+  const status = o.dataTermino
+    ? '<span class="tag tag-encerrada">Encerrada</span>'
+    : '<span class="tag tag-aberta">Aberta</span>';
+  return '' +
+    '<div class="card" onclick="abrirDetalhe(\'' + o.id + '\')">' +
+      '<div class="card-cabecalho"><strong>' + escapeHtml(o.codigo) + '</strong><div class="card-acoes">' + status + '<button class="botao-excluir" onclick="event.stopPropagation(); confirmarExcluirOcorrencia(\'' + o.id + '\')" title="Excluir ocorrência">🗑️</button></div></div>' +
+      '<div class="card-linha">Máquina: ' + escapeHtml(o.maquina) + '</div>' +
+      '<div class="card-linha">Responsável: ' + escapeHtml(o.responsavel || '-') + '</div>' +
+      '<div class="card-linha">Início: ' + escapeHtml(o.dataInicio || '-') + '</div>' +
+      '<div class="card-linha">Término: ' + escapeHtml(o.dataTermino || '-') + '</div>' +
+    '</div>';
+}
+
+// ------------------------------------------------------------------
+// Tela Detalhe: uma Ocorrência Macro e suas Intervenções
+// ------------------------------------------------------------------
+
+function abrirDetalhe(id){
+  estado.view = 'detail';
+  estado.ocorrenciaId = id;
+  assinarDetalhe(id);
+}
+
+function assinarDetalhe(id){
+  limparAssinaturaDetalhe();
+  unsub.ocorrenciaAtual = db.doc('ocorrencias/' + id).onSnapshot(snap => {
+    if (!snap.exists) { renderHome(); return; }
+    estado.ocorrenciaAtual = Object.assign({ id: snap.id }, snap.data());
+    renderDetalhe();
+  }, e => console.error(e));
+  unsub.intervencoes = db.doc('ocorrencias/' + id).collection('intervencoes').orderBy('criadoEm', 'desc').onSnapshot(snap => {
+    estado.intervencoes = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    renderDetalhe();
+  }, e => console.error(e));
+}
+
+function renderDetalhe(){
+  if (!estado.ocorrenciaAtual || estado.view !== 'detail') return;
+  const o = estado.ocorrenciaAtual;
+  const encerrada = !!o.dataTermino;
+  const cards = estado.intervencoes.map(cardIntervencaoHTML).join('') || '<p class="vazio">Nenhuma intervenção registrada.</p>';
+
+  document.getElementById('conteudo').innerHTML =
+    '<button class="botao-voltar" onclick="renderHome()">&larr; Voltar</button>' +
+    '<div class="cabecalho-detalhe">' +
+      '<h2>' + escapeHtml(o.codigo) + '</h2>' +
+      '<div class="card-linha">Máquina: ' + escapeHtml(o.maquina) + '</div>' +
+      '<div class="card-linha">Responsável: ' + escapeHtml(o.responsavel || '-') + '</div>' +
+      '<div class="card-linha">Início: ' + escapeHtml(o.dataInicio || '-') + '</div>' +
+      '<div class="card-linha">Término: ' + escapeHtml(o.dataTermino || '-') + ' ' + (encerrada ? '<span class="tag tag-encerrada">Encerrada</span>' : '<span class="tag tag-aberta">Aberta</span>') + '</div>' +
+      (encerrada ? '' : '<button class="botao-secundario" onclick="abrirModalEncerrarOcorrencia()">Encerrar Ocorrência</button>') +
+    '</div>' +
+    '<div class="topo-acoes"><button class="botao-primario" onclick="abrirModalNovaIntervencao()">+ Nova Intervenção</button></div>' +
+    '<div class="lista-cards">' + cards + '</div>';
+}
+
+function cardIntervencaoHTML(i){
+  const status = i.dataTermino
+    ? '<span class="tag tag-encerrada">Encerrada</span>'
+    : '<span class="tag tag-aberta">Aberta</span>';
+  return '' +
+    '<div class="card" onclick="abrirModalEditarIntervencao(\'' + i.id + '\')">' +
+      '<div class="card-cabecalho"><strong>' + escapeHtml(i.departamento || '-') + '</strong><div class="card-acoes">' + status + '<button class="botao-excluir" onclick="event.stopPropagation(); confirmarExcluirIntervencao(\'' + i.id + '\')" title="Excluir intervenção">🗑️</button></div></div>' +
+      '<div class="card-linha">' + escapeHtml(i.descricao) + '</div>' +
+      '<div class="card-linha">Responsável: ' + escapeHtml(i.responsavel || '-') + '</div>' +
+      '<div class="card-linha">Início: ' + escapeHtml(i.dataInicio || '-') + '</div>' +
+      '<div class="card-linha">Término: ' + escapeHtml(i.dataTermino || '-') + '</div>' +
+      (i.observacoes ? '<div class="card-linha">Obs: ' + escapeHtml(i.observacoes) + '</div>' : '') +
+    '</div>';
+}
+
+// ------------------------------------------------------------------
+// Tela: Gerenciar Máquinas e Departamentos
+// ------------------------------------------------------------------
+
+function abrirGerenciarListas(){
+  limparAssinaturaDetalhe();
+  estado.view = 'listas';
+  renderListas();
+}
+
+function renderListas(){
+  const itensMaquinas = estado.maquinas.map((v, idx) => itemListaHTML(v, 'maquina', idx)).join('') || '<p class="vazio">Nenhuma máquina cadastrada.</p>';
+  const itensDepartamentos = estado.departamentos.map((v, idx) => itemListaHTML(v, 'departamento', idx)).join('') || '<p class="vazio">Nenhum departamento cadastrado.</p>';
+
+  document.getElementById('conteudo').innerHTML =
+    '<button class="botao-voltar" onclick="renderHome()">&larr; Voltar</button>' +
+    '<div class="cabecalho-detalhe">' +
+      '<h2>Máquinas</h2>' +
+      '<p class="ajuda">Só os valores cadastrados aqui aparecem para escolha ao abrir uma ocorrência.</p>' +
+      '<div class="linha-adicionar">' +
+        '<input type="text" id="novo-item-maquina" class="input-texto" placeholder="Nova máquina">' +
+        '<button class="botao-primario" onclick="adicionarItemLista(\'maquina\')">Adicionar</button>' +
+      '</div>' +
+      '<div class="lista-cards">' + itensMaquinas + '</div>' +
+    '</div>' +
+    '<div class="cabecalho-detalhe">' +
+      '<h2>Departamentos</h2>' +
+      '<p class="ajuda">Só os valores cadastrados aqui aparecem para escolha ao registrar uma intervenção.</p>' +
+      '<div class="linha-adicionar">' +
+        '<input type="text" id="novo-item-departamento" class="input-texto" placeholder="Novo departamento">' +
+        '<button class="botao-primario" onclick="adicionarItemLista(\'departamento\')">Adicionar</button>' +
+      '</div>' +
+      '<div class="lista-cards">' + itensDepartamentos + '</div>' +
+    '</div>';
+
+  ['novo-item-maquina', 'novo-item-departamento'].forEach(id => {
+    const input = document.getElementById(id);
+    input.addEventListener('keydown', (evento) => {
+      if (evento.key === 'Enter') {
+        adicionarItemLista(id === 'novo-item-maquina' ? 'maquina' : 'departamento');
+      }
+    });
+  });
+}
+
+function itemListaHTML(valor, tipo, indice){
+  return '' +
+    '<div class="card" style="cursor:default; display:flex; justify-content:space-between; align-items:center;">' +
+      '<span>' + escapeHtml(valor) + '</span>' +
+      '<button class="botao-excluir" onclick="removerItemLista(\'' + tipo + '\', ' + indice + ')" title="Remover">🗑️</button>' +
+    '</div>';
+}
+
+async function adicionarItemLista(tipo){
+  const inputId = tipo === 'maquina' ? 'novo-item-maquina' : 'novo-item-departamento';
+  const caminho = tipo === 'maquina' ? 'listas/maquinas' : 'listas/departamentos';
+  const input = document.getElementById(inputId);
+  const valor = input.value.trim();
+  if (!valor) return;
+  try {
+    await adicionarValorLista(caminho, valor);
+    input.value = '';
+    input.focus();
+  } catch (e) {
+    alert('Não foi possível adicionar: ' + (e && e.message ? e.message : e));
+  }
+}
+
+async function removerItemLista(tipo, indice){
+  const caminho = tipo === 'maquina' ? 'listas/maquinas' : 'listas/departamentos';
+  const valores = tipo === 'maquina' ? estado.maquinas : estado.departamentos;
+  const valor = valores[indice];
+  if (!valor) return;
+  const rotulo = tipo === 'maquina' ? 'máquinas' : 'departamentos';
+  if (!confirm('Remover "' + valor + '" da lista de ' + rotulo + '? Os registros já existentes que usam esse valor não são alterados.')) return;
+  try {
+    const novos = valores.filter((_, i) => i !== indice);
+    await db.doc(caminho).update({ valores: novos });
+  } catch (e) {
+    alert('Não foi possível remover: ' + (e && e.message ? e.message : e));
+  }
+}
+
+function opcoesSelectHTML(valores, atual){
+  let lista = valores.slice();
+  if (atual && !lista.includes(atual)) lista = [atual].concat(lista);
+  let html = '<option value="" disabled ' + (atual ? '' : 'selected') + '>Selecione...</option>';
+  html += lista.map(v => '<option value="' + escapeHtml(v) + '" ' + (v === atual ? 'selected' : '') + '>' + escapeHtml(v) + (atual === v && !valores.includes(v) ? ' (removido da lista)' : '') + '</option>').join('');
+  return html;
+}
+
+// ------------------------------------------------------------------
+// Modais
+// ------------------------------------------------------------------
+
+function abrirModal(titulo, corpoHTML){
+  document.getElementById('modal-titulo').textContent = titulo;
+  document.getElementById('modal-corpo').innerHTML = corpoHTML;
+  document.getElementById('modal-overlay').classList.add('aberto');
+}
+
+function fecharModal(){
+  document.getElementById('modal-overlay').classList.remove('aberto');
+  document.getElementById('modal-corpo').innerHTML = '';
+  Object.keys(camposDataAtivos).forEach(k => camposDataAtivos[k].limparTimer());
+  camposDataAtivos = {};
+}
+
+// ------------------------------------------------------------------
+// Exclusão com senha (Ocorrências Macro e Intervenções Pontuais)
+// ------------------------------------------------------------------
+
+const SENHA_EXCLUSAO = 'Neodent@2026';
+
+function abrirModalExcluir(titulo, mensagem, aoConfirmar){
+  const corpo =
+    '<p>' + escapeHtml(mensagem) + '</p>' +
+    '<label>Senha para confirmar exclusão</label>' +
+    '<input type="password" id="campo-senha-exclusao" class="input-texto" autocomplete="off">' +
+    '<p class="ajuda" id="aviso-senha-exclusao" style="display:none; color:#b91c1c;">Senha incorreta.</p>' +
+    '<div class="modal-acoes">' +
+      '<button class="botao-primario" id="botao-confirmar-exclusao" style="background:#b91c1c;">Excluir definitivamente</button>' +
+      '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
+    '</div>';
+  abrirModal(titulo, corpo);
+
+  const campoSenha = document.getElementById('campo-senha-exclusao');
+  const aviso = document.getElementById('aviso-senha-exclusao');
+  const botao = document.getElementById('botao-confirmar-exclusao');
+
+  botao.addEventListener('click', async () => {
+    if (campoSenha.value !== SENHA_EXCLUSAO) {
+      aviso.style.display = 'block';
+      campoSenha.focus();
+      return;
+    }
+    botao.disabled = true;
+    botao.textContent = 'Excluindo...';
+    try {
+      await aoConfirmar();
+      fecharModal();
+    } catch (e) {
+      alert('Não foi possível excluir: ' + (e && e.message ? e.message : e));
+      botao.disabled = false;
+      botao.textContent = 'Excluir definitivamente';
+    }
+  });
+
+  campoSenha.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter') botao.click();
+  });
+}
+
+function confirmarExcluirOcorrencia(id){
+  const o = estado.ocorrencias.find(x => x.id === id);
+  if (!o) return;
+  abrirModalExcluir(
+    'Excluir Ocorrência',
+    'Isso vai excluir definitivamente a ocorrência "' + o.codigo + '" e todas as suas intervenções pontuais. Essa ação não pode ser desfeita.',
+    async () => {
+      const colIntervencoes = db.doc('ocorrencias/' + id).collection('intervencoes');
+      const snapInt = await colIntervencoes.get();
+      await Promise.all(snapInt.docs.map(d => colIntervencoes.doc(d.id).delete()));
+      await db.doc('ocorrencias/' + id).delete();
+    }
+  );
+}
+
+function confirmarExcluirIntervencao(id){
+  const i = estado.intervencoes.find(x => x.id === id);
+  if (!i) return;
+  abrirModalExcluir(
+    'Excluir Intervenção',
+    'Isso vai excluir definitivamente esta intervenção pontual. Essa ação não pode ser desfeita.',
+    async () => {
+      await db.doc('ocorrencias/' + estado.ocorrenciaId).collection('intervencoes').doc(id).delete();
+    }
+  );
+}
+
+function abrirModalNovaOcorrencia(){
+  if (estado.maquinas.length === 0) {
+    abrirModal('Nova Ocorrência Macro',
+      '<p class="erro">Nenhuma máquina cadastrada ainda.</p>' +
+      '<p class="ajuda">Cadastre pelo menos uma em "Gerenciar Máquinas e Departamentos" antes de abrir uma ocorrência.</p>' +
+      '<div class="modal-acoes"><button class="botao-secundario" onclick="fecharModal()">Fechar</button></div>'
+    );
+    return;
+  }
+  const corpo =
+    '<label>Código</label><input type="text" id="campo-codigo" class="input-texto">' +
+    '<label>Máquina</label><select id="campo-maquina" class="input-texto">' + opcoesSelectHTML(estado.maquinas) + '</select>' +
+    '<label>Responsável</label><input type="text" id="campo-responsavel" class="input-texto" placeholder="Seu nome">' +
+    campoDataHTML('campo-inicio', 'Data Início', true) +
+    campoDataHTML('campo-termino', 'Data Término', false) +
+    '<p class="ajuda">Pode deixar Data Término em branco e preencher depois, ao encerrar.</p>' +
+    '<div class="modal-acoes">' +
+      '<button class="botao-primario" onclick="salvarNovaOcorrencia()">Salvar</button>' +
+      '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
+    '</div>';
+  abrirModal('Nova Ocorrência Macro', corpo);
+  camposDataAtivos['campo-inicio'] = ativarCampoData('campo-inicio', true);
+  camposDataAtivos['campo-termino'] = ativarCampoData('campo-termino', false);
+}
+
+async function salvarNovaOcorrencia(){
+  const codigo = document.getElementById('campo-codigo').value.trim();
+  const maquina = document.getElementById('campo-maquina').value;
+  const responsavel = document.getElementById('campo-responsavel').value.trim();
+  if (!codigo) { alert('Informe o Código da ocorrência.'); return; }
+  if (!maquina) { alert('Selecione a Máquina.'); return; }
+  if (!responsavel) { alert('Informe o Responsável.'); return; }
+
+  let dataInicio, dataTermino;
+  try {
+    dataInicio = camposDataAtivos['campo-inicio'].obterValor();
+    dataTermino = camposDataAtivos['campo-termino'].obterValor();
+  } catch (e) { alert(e.message); return; }
+
+  try {
+    const existentes = await db.collection('ocorrencias').where('codigo', '==', codigo).limit(1).get();
+    if (existentes.docs.length > 0) { alert('Já existe uma ocorrência com o código "' + codigo + '".'); return; }
+    await db.collection('ocorrencias').add({ codigo: codigo, maquina: maquina, responsavel: responsavel, dataInicio: dataInicio, dataTermino: dataTermino || '', criadoEm: Date.now() });
+    fecharModal();
+  } catch (e) {
+    alert('Não foi possível salvar: ' + e.message);
+  }
+}
+
+function abrirModalEncerrarOcorrencia(){
+  const corpo =
+    campoDataHTML('campo-encerrar-termino', 'Data Término', true) +
+    '<div class="modal-acoes">' +
+      '<button class="botao-primario" onclick="confirmarEncerrarOcorrencia()">Confirmar</button>' +
+      '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
+    '</div>';
+  abrirModal('Encerrar Ocorrência', corpo);
+  camposDataAtivos['campo-encerrar-termino'] = ativarCampoData('campo-encerrar-termino', true);
+}
+
+async function confirmarEncerrarOcorrencia(){
+  let dataTermino;
+  try { dataTermino = camposDataAtivos['campo-encerrar-termino'].obterValor(); } catch (e) { alert(e.message); return; }
+  if (!dataTermino) { alert('Informe a data de término.'); return; }
+  try {
+    await db.doc('ocorrencias/' + estado.ocorrenciaId).update({ dataTermino: dataTermino });
+    fecharModal();
+  } catch (e) {
+    alert('Não foi possível encerrar: ' + e.message);
+  }
+}
+
+function abrirModalNovaIntervencao(){
+  if (estado.departamentos.length === 0) {
+    abrirModal('Nova Intervenção Pontual',
+      '<p class="erro">Nenhum departamento cadastrado ainda.</p>' +
+      '<p class="ajuda">Cadastre pelo menos um em "Gerenciar Máquinas e Departamentos" antes de registrar uma intervenção.</p>' +
+      '<div class="modal-acoes"><button class="botao-secundario" onclick="fecharModal()">Fechar</button></div>'
+    );
+    return;
+  }
+  const corpo =
+    '<label>Descrição</label><textarea id="campo-descricao" rows="3"></textarea>' +
+    '<label>Departamento</label><select id="campo-departamento" class="input-texto">' + opcoesSelectHTML(estado.departamentos) + '</select>' +
+    '<label>Responsável</label><input type="text" id="campo-int-responsavel" class="input-texto" placeholder="Seu nome">' +
+    campoDataHTML('campo-int-inicio', 'Data Início', true) +
+    campoDataHTML('campo-int-termino', 'Data Término', false) +
+    '<p class="ajuda">Pode deixar Data Término em branco e preencher depois, ao encerrar.</p>' +
+    '<label>Observações</label><textarea id="campo-observacoes" rows="3"></textarea>' +
+    '<div class="modal-acoes">' +
+      '<button class="botao-primario" onclick="salvarNovaIntervencao()">Salvar</button>' +
+      '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
+    '</div>';
+  abrirModal('Nova Intervenção Pontual', corpo);
+  camposDataAtivos['campo-int-inicio'] = ativarCampoData('campo-int-inicio', true);
+  camposDataAtivos['campo-int-termino'] = ativarCampoData('campo-int-termino', false);
+}
+
+async function salvarNovaIntervencao(){
+  const descricao = document.getElementById('campo-descricao').value.trim();
+  const departamento = document.getElementById('campo-departamento').value;
+  const responsavel = document.getElementById('campo-int-responsavel').value.trim();
+  const observacoes = document.getElementById('campo-observacoes').value.trim();
+  if (!descricao) { alert('Descreva a intervenção realizada.'); return; }
+  if (!departamento) { alert('Selecione o Departamento.'); return; }
+  if (!responsavel) { alert('Informe o Responsável.'); return; }
+
+  let dataInicio, dataTermino;
+  try {
+    dataInicio = camposDataAtivos['campo-int-inicio'].obterValor();
+    dataTermino = camposDataAtivos['campo-int-termino'].obterValor();
+  } catch (e) { alert(e.message); return; }
+  if (!dataInicio) { alert('Informe a data/hora de início da intervenção.'); return; }
+
+  try {
+    await db.doc('ocorrencias/' + estado.ocorrenciaId).collection('intervencoes').add({
+      descricao: descricao, departamento: departamento, responsavel: responsavel, dataInicio: dataInicio,
+      dataTermino: dataTermino || '', observacoes: observacoes, criadoEm: Date.now()
+    });
+    fecharModal();
+  } catch (e) {
+    alert('Não foi possível salvar: ' + e.message);
+  }
+}
+
+function abrirModalEditarIntervencao(id){
+  const i = estado.intervencoes.find(x => x.id === id);
+  if (!i) return;
+  const jaEncerrada = !!i.dataTermino;
+
+  const corpo =
+    '<label>Descrição</label><textarea id="campo-edit-descricao" rows="3">' + escapeHtml(i.descricao || '') + '</textarea>' +
+    '<label>Departamento</label><select id="campo-edit-departamento" class="input-texto">' + opcoesSelectHTML(estado.departamentos, i.departamento || '') + '</select>' +
+    '<label>Responsável</label><input type="text" id="campo-edit-responsavel" class="input-texto" value="' + escapeHtml(i.responsavel || '') + '">' +
+    campoDataHTML('campo-edit-inicio', 'Data Início', false, i.dataInicio || '') +
+    campoDataHTML('campo-edit-termino', 'Data Término', !jaEncerrada, i.dataTermino || '') +
+    '<p class="ajuda">Deixe marcado "usar data/hora atual" para encerrar o chamado agora.</p>' +
+    '<label>Observações (solução)</label><textarea id="campo-edit-observacoes" rows="3">' + escapeHtml(i.observacoes || '') + '</textarea>' +
+    '<div class="modal-acoes">' +
+      '<button class="botao-primario" onclick="salvarEdicaoIntervencao(\'' + id + '\')">Salvar</button>' +
+      '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
+    '</div>';
+  abrirModal('Editar / Encerrar Intervenção', corpo);
+  camposDataAtivos['campo-edit-inicio'] = ativarCampoData('campo-edit-inicio', false);
+  camposDataAtivos['campo-edit-termino'] = ativarCampoData('campo-edit-termino', !jaEncerrada);
+}
+
+async function salvarEdicaoIntervencao(id){
+  const descricao = document.getElementById('campo-edit-descricao').value.trim();
+  const departamento = document.getElementById('campo-edit-departamento').value;
+  const responsavel = document.getElementById('campo-edit-responsavel').value.trim();
+  const observacoes = document.getElementById('campo-edit-observacoes').value.trim();
+  if (!descricao) { alert('Descreva a intervenção realizada.'); return; }
+  if (!departamento) { alert('Selecione o Departamento.'); return; }
+  if (!responsavel) { alert('Informe o Responsável.'); return; }
+
+  let dataInicio, dataTermino;
+  try {
+    dataInicio = camposDataAtivos['campo-edit-inicio'].obterValor();
+    dataTermino = camposDataAtivos['campo-edit-termino'].obterValor();
+  } catch (e) { alert(e.message); return; }
+  if (!dataInicio) { alert('Informe a data/hora de início da intervenção.'); return; }
+
+  try {
+    await db.doc('ocorrencias/' + estado.ocorrenciaId).collection('intervencoes').doc(id).update({
+      descricao: descricao, departamento: departamento, responsavel: responsavel, dataInicio: dataInicio,
+      dataTermino: dataTermino || '', observacoes: observacoes
+    });
+    fecharModal();
+  } catch (e) {
+    alert('Não foi possível salvar: ' + e.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', iniciarApp);
+</script>
+</body>
+</html>
