@@ -71,3 +71,17 @@ Na tela inicial do app, toque em **Restaurar backup** e escolha o arquivo `backu
 
 - A senha de exclusão de registros está escrita em `index.html` (constante `SENHA_EXCLUSAO`). Ela evita exclusão por engano, mas não é um mecanismo de segurança, porque o código do site é público. A proteção dos dados é o login Google.
 - A geração do relatório Excel usa uma biblioteca baixada de cdnjs.cloudflare.com na primeira abertura; depois fica guardada para uso sem internet.
+
+## Versão 2 (dezembro/2026)
+
+- **Login mantido**: o acesso ao Google fica guardado no aparelho. Por cerca de 1 hora após cada login ou renovação, o app sincroniza sozinho. Depois disso, basta tocar em **Sincronizar**: o Google renova o acesso com a mesma conta, sem pedir senha (a janela abre e fecha sozinha). As alterações feitas nesse meio-tempo ficam salvas no aparelho.
+- **Fotos**: a ocorrência macro e cada intervenção aceitam fotos (câmera ou galeria). As fotos são reduzidas para no máximo 1600 px, ficam no aparelho e vão para a subpasta `fotos` dentro de "Controle de Ocorrencias" no Drive. Os outros celulares baixam as fotos na sincronização.
+- **Relatórios Word**: "Relatório Word (Geral)" na tela inicial e "Relatório Word desta ocorrência" dentro de cada ocorrência. Cada ocorrência macro começa em página nova, e cada intervenção fica em uma página própria, com as fotos.
+- O "Salvar backup" continua salvando só os textos; as fotos ficam guardadas no Drive.
+
+Arquivos novos: `fotos.js`, `relatorio-word.js`, `jszip.min.js`.
+
+## Versão 3
+
+- **Etapa** obrigatória em cada intervenção: Início/Setup, Desenvolvimento ou Conclusão. A ocorrência macro mostra a "Etapa atual", que é a da intervenção registrada mais recentemente.
+- Os relatórios Word e Excel incluem a etapa. No Word, cada intervenção fica em uma página com o título "Intervenção N de M · Etapa", seguida do texto e das fotos dela.

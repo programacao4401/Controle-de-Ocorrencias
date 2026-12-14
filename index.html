@@ -120,6 +120,24 @@
   #sync-status.sync-trabalhando::before{ content:"● "; color: var(--cor-primaria); }
   .sync-botao{ background: var(--cor-secundaria); color: var(--cor-secundaria-texto); border:none; padding:6px 12px; border-radius:8px; font-size:0.8rem; cursor:pointer; white-space:nowrap; }
   .sync-botao:disabled{ opacity:0.6; cursor:default; }
+
+  .fotos-grade{ display:grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap:6px; margin-top:6px; }
+  .foto-item{ position:relative; aspect-ratio:1/1; border-radius:8px; overflow:hidden; background: var(--cor-secundaria); border:1px solid var(--cor-borda); }
+  .foto-item img{ width:100%; height:100%; object-fit:cover; display:block; cursor:pointer; }
+  .foto-item .foto-espera{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; font-size:0.68rem; color: var(--cor-ajuda); padding:4px; }
+  .foto-remover{ position:absolute; top:3px; right:3px; width:24px; height:24px; border-radius:50%; border:none; background:rgba(0,0,0,0.6); color:#fff; font-size:0.8rem; line-height:24px; padding:0; cursor:pointer; }
+  .fotos-botoes{ display:flex; gap:8px; margin-top:8px; }
+  .fotos-botoes .botao-secundario{ padding:9px 10px; font-size:0.88rem; }
+  .fotos-aviso{ font-size:0.78rem; color: var(--cor-ajuda); margin-top:4px; min-height:1em; }
+  #foto-overlay{ position:fixed; inset:0; background:rgba(0,0,0,0.92); display:none; align-items:center; justify-content:center; z-index:40; }
+  #foto-overlay.aberto{ display:flex; }
+  #foto-overlay img{ max-width:100%; max-height:100%; object-fit:contain; }
+  #foto-overlay button{ position:absolute; top:calc(10px + env(safe-area-inset-top)); right:12px; background:rgba(255,255,255,0.2); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:0.95rem; cursor:pointer; }
+  .linha-botoes{ display:flex; gap:8px; }
+  .linha-botoes .botao-secundario{ flex:1; }
+  .tag-etapa{ background: #e8efff; color: #1d4ed8; }
+  .tag-etapa-conclusao{ background: var(--cor-tag-encerrada-fundo); color: var(--cor-tag-encerrada-texto); }
+  .card-fotos{ font-size:0.78rem; color: var(--cor-ajuda); margin-top:4px; }
 </style>
 </head>
 <body>
@@ -136,6 +154,11 @@
   </div>
 </div>
 
+<div id="foto-overlay" onclick="fecharFotoGrande()">
+  <img id="foto-grande" alt="Foto">
+  <button type="button" onclick="fecharFotoGrande()">Fechar ✕</button>
+</div>
+
 <div id="modal-overlay">
   <div id="modal-caixa">
     <h3 id="modal-titulo"></h3>
@@ -144,7 +167,10 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="jszip.min.js"></script>
 <script src="config.js"></script>
+<script src="fotos.js"></script>
+<script src="relatorio-word.js"></script>
 <script src="drive-sync.js"></script>
 <script>
 
@@ -468,6 +494,7 @@ async function iniciarApp(){
   assinarListas();
   assinarOcorrencias();
   renderHome();
+  if (window.Fotos) Fotos.aoMudar(() => hidratarFotos(document));
   if (window.DriveSync) DriveSync.iniciar(db);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker não registrado:', e));
@@ -499,21 +526,21 @@ async function gerarRelatorioExcel(botao){
     const ocorrenciasSnap = await db.collection('ocorrencias').orderBy('codigo').get();
     const ocorrencias = ocorrenciasSnap.docs.map(d => Object.assign({ id: d.id }, d.data()));
 
-    const linhasOcorrencias = ocorrencias.map(o => [o.codigo || '', o.maquina || '', o.responsavel || '', o.dataInicio || '', o.dataTermino || '']);
+    const linhasOcorrencias = ocorrencias.map(o => [o.codigo || '', o.maquina || '', o.responsavel || '', o.etapaAtual || '', o.dataInicio || '', o.dataTermino || '']);
 
     const linhasIntervencoes = [];
     for (const o of ocorrencias) {
       const snapInt = await db.doc('ocorrencias/' + o.id).collection('intervencoes').get();
       snapInt.docs.forEach(d => {
         const i = d.data();
-        linhasIntervencoes.push([o.codigo || '', i.descricao || '', i.departamento || '', i.responsavel || '', i.dataInicio || '', i.dataTermino || '', i.observacoes || '']);
+        linhasIntervencoes.push([o.codigo || '', i.etapa || '', i.descricao || '', i.departamento || '', i.responsavel || '', i.dataInicio || '', i.dataTermino || '', i.observacoes || '']);
       });
     }
 
     const wb = XLSX.utils.book_new();
-    const wsOcorrencias = XLSX.utils.aoa_to_sheet([['Codigo', 'Maquina', 'Responsavel', 'Data Inicio', 'Data Termino']].concat(linhasOcorrencias));
+    const wsOcorrencias = XLSX.utils.aoa_to_sheet([['Codigo', 'Maquina', 'Responsavel', 'Etapa Atual', 'Data Inicio', 'Data Termino']].concat(linhasOcorrencias));
     XLSX.utils.book_append_sheet(wb, wsOcorrencias, 'Ocorrencias');
-    const wsIntervencoes = XLSX.utils.aoa_to_sheet([['Codigo Ocorrencia', 'Descricao', 'Departamento', 'Responsavel', 'Data Inicio', 'Data Termino', 'Observacoes']].concat(linhasIntervencoes));
+    const wsIntervencoes = XLSX.utils.aoa_to_sheet([['Codigo Ocorrencia', 'Etapa', 'Descricao', 'Departamento', 'Responsavel', 'Data Inicio', 'Data Termino', 'Observacoes']].concat(linhasIntervencoes));
     XLSX.utils.book_append_sheet(wb, wsIntervencoes, 'Intervencoes');
 
     const arrayBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -582,7 +609,7 @@ function renderHome(){
   const cards = estado.ocorrencias.map(cardOcorrenciaHTML).join('') || '<p class="vazio">Nenhuma ocorrência cadastrada ainda.</p>';
   document.getElementById('conteudo').innerHTML =
     '<div class="topo-acoes"><button class="botao-primario" onclick="abrirModalNovaOcorrencia()">+ Nova Ocorrência Macro</button></div>' +
-    '<div class="topo-acoes"><button class="botao-secundario" onclick="gerarRelatorioExcel(this)">⬇ Gerar Relatório Excel (Geral)</button></div>' +
+    '<div class="topo-acoes linha-botoes"><button class="botao-secundario" onclick="gerarRelatorioWord(this, null)">📄 Relatório Word (Geral)</button><button class="botao-secundario" onclick="gerarRelatorioExcel(this)">⬇ Relatório Excel</button></div>' +
     '<div class="topo-acoes"><button class="botao-secundario" onclick="abrirGerenciarListas()">⚙ Gerenciar Máquinas e Departamentos</button></div>' +
     '<div class="topo-acoes" style="display:flex; gap:8px;"><button class="botao-secundario" onclick="exportarBackup()">💾 Salvar backup</button><button class="botao-secundario" onclick="document.getElementById(\'arquivo-backup\').click()">📂 Restaurar backup</button></div>' +
     '<input type="file" id="arquivo-backup" accept="application/json,.json" style="display:none" onchange="importarBackup(this)">' +
@@ -600,7 +627,14 @@ function cardOcorrenciaHTML(o){
       '<div class="card-linha">Responsável: ' + escapeHtml(o.responsavel || '-') + '</div>' +
       '<div class="card-linha">Início: ' + escapeHtml(o.dataInicio || '-') + '</div>' +
       '<div class="card-linha">Término: ' + escapeHtml(o.dataTermino || '-') + '</div>' +
+      (o.etapaAtual ? '<div class="card-linha">Etapa atual: ' + tagEtapaHTML(o.etapaAtual) + '</div>' : '') +
+      contagemFotosHTML(o.fotos) +
     '</div>';
+}
+
+function contagemFotosHTML(fotos){
+  const n = (fotos || []).length;
+  return n ? '<div class="card-fotos">📷 ' + n + (n === 1 ? ' foto' : ' fotos') + '</div>' : '';
 }
 
 // ------------------------------------------------------------------
@@ -639,11 +673,19 @@ function renderDetalhe(){
       '<div class="card-linha">Máquina: ' + escapeHtml(o.maquina) + '</div>' +
       '<div class="card-linha">Responsável: ' + escapeHtml(o.responsavel || '-') + '</div>' +
       '<div class="card-linha">Início: ' + escapeHtml(o.dataInicio || '-') + '</div>' +
+      (o.etapaAtual ? '<div class="card-linha">Etapa atual: ' + tagEtapaHTML(o.etapaAtual) + '</div>' : '') +
       '<div class="card-linha">Término: ' + escapeHtml(o.dataTermino || '-') + ' ' + (encerrada ? '<span class="tag tag-encerrada">Encerrada</span>' : '<span class="tag tag-aberta">Aberta</span>') + '</div>' +
       (encerrada ? '' : '<button class="botao-secundario" onclick="abrirModalEncerrarOcorrencia()">Encerrar Ocorrência</button>') +
     '</div>' +
+    '<div class="cabecalho-detalhe">' +
+      '<strong>Fotos da ocorrência</strong>' +
+      ((o.fotos || []).length ? gradeFotosHTML(o.fotos, 'removerFotoMacro') : '<p class="ajuda">Nenhuma foto ainda.</p>') +
+      botoesFotosHTML('macro') +
+    '</div>' +
+    '<div class="topo-acoes"><button class="botao-secundario" onclick="gerarRelatorioWord(this, \'' + o.id + '\')">📄 Relatório Word desta ocorrência</button></div>' +
     '<div class="topo-acoes"><button class="botao-primario" onclick="abrirModalNovaIntervencao()">+ Nova Intervenção</button></div>' +
     '<div class="lista-cards">' + cards + '</div>';
+  hidratarFotos(document.getElementById('conteudo'));
 }
 
 function cardIntervencaoHTML(i){
@@ -652,12 +694,13 @@ function cardIntervencaoHTML(i){
     : '<span class="tag tag-aberta">Aberta</span>';
   return '' +
     '<div class="card" onclick="abrirModalEditarIntervencao(\'' + i.id + '\')">' +
-      '<div class="card-cabecalho"><strong>' + escapeHtml(i.departamento || '-') + '</strong><div class="card-acoes">' + status + '<button class="botao-excluir" onclick="event.stopPropagation(); confirmarExcluirIntervencao(\'' + i.id + '\')" title="Excluir intervenção">🗑️</button></div></div>' +
+      '<div class="card-cabecalho"><strong>' + escapeHtml(i.departamento || '-') + '</strong><div class="card-acoes">' + tagEtapaHTML(i.etapa) + status + '<button class="botao-excluir" onclick="event.stopPropagation(); confirmarExcluirIntervencao(\'' + i.id + '\')" title="Excluir intervenção">🗑️</button></div></div>' +
       '<div class="card-linha">' + escapeHtml(i.descricao) + '</div>' +
       '<div class="card-linha">Responsável: ' + escapeHtml(i.responsavel || '-') + '</div>' +
       '<div class="card-linha">Início: ' + escapeHtml(i.dataInicio || '-') + '</div>' +
       '<div class="card-linha">Término: ' + escapeHtml(i.dataTermino || '-') + '</div>' +
       (i.observacoes ? '<div class="card-linha">Obs: ' + escapeHtml(i.observacoes) + '</div>' : '') +
+      contagemFotosHTML(i.fotos) +
     '</div>';
 }
 
@@ -763,6 +806,7 @@ function abrirModal(titulo, corpoHTML){
 }
 
 function fecharModal(){
+  descartarFotosEdicao();
   document.getElementById('modal-overlay').classList.remove('aberto');
   document.getElementById('modal-corpo').innerHTML = '';
   Object.keys(camposDataAtivos).forEach(k => camposDataAtivos[k].limparTimer());
@@ -772,6 +816,24 @@ function fecharModal(){
 // ------------------------------------------------------------------
 // Exclusão com senha (Ocorrências Macro e Intervenções Pontuais)
 // ------------------------------------------------------------------
+
+const ETAPAS = ['Início/Setup', 'Desenvolvimento', 'Conclusão'];
+
+function tagEtapaHTML(etapa){
+  if (!etapa) return '';
+  return '<span class="tag tag-etapa' + (etapa === 'Conclusão' ? ' tag-etapa-conclusao' : '') + '">' + escapeHtml(etapa) + '</span>';
+}
+
+// Etapa atual da ocorrência macro = etapa da intervenção registrada mais recentemente
+async function atualizarEtapaMacro(ocorrenciaId){
+  const ref = db.doc('ocorrencias/' + ocorrenciaId);
+  const snap = await ref.get();
+  if (!snap.exists) return;
+  const ints = await ref.collection('intervencoes').orderBy('criadoEm', 'desc').get();
+  const comEtapa = ints.docs.map(d => d.data()).filter(i => i.etapa);
+  const etapa = comEtapa.length ? comEtapa[0].etapa : '';
+  if ((snap.data().etapaAtual || '') !== etapa) await ref.update({ etapaAtual: etapa });
+}
 
 const SENHA_EXCLUSAO = 'Neodent@2026';
 
@@ -823,8 +885,11 @@ function confirmarExcluirOcorrencia(id){
     async () => {
       const colIntervencoes = db.doc('ocorrencias/' + id).collection('intervencoes');
       const snapInt = await colIntervencoes.get();
+      const idsFotos = idsDasFotos(o.fotos);
+      snapInt.docs.forEach(d => { idsFotos.push(...idsDasFotos(d.data().fotos)); });
       await Promise.all(snapInt.docs.map(d => colIntervencoes.doc(d.id).delete()));
       await db.doc('ocorrencias/' + id).delete();
+      if (window.Fotos) await Fotos.apagar(idsFotos);
     }
   );
 }
@@ -837,6 +902,8 @@ function confirmarExcluirIntervencao(id){
     'Isso vai excluir definitivamente esta intervenção pontual. Essa ação não pode ser desfeita.',
     async () => {
       await db.doc('ocorrencias/' + estado.ocorrenciaId).collection('intervencoes').doc(id).delete();
+      if (window.Fotos) await Fotos.apagar(idsDasFotos(i.fotos));
+      await atualizarEtapaMacro(estado.ocorrenciaId);
     }
   );
 }
@@ -923,6 +990,7 @@ function abrirModalNovaIntervencao(){
     return;
   }
   const corpo =
+    '<label>Etapa</label><select id="campo-etapa" class="input-texto">' + opcoesSelectHTML(ETAPAS) + '</select>' +
     '<label>Descrição</label><textarea id="campo-descricao" rows="3"></textarea>' +
     '<label>Departamento</label><select id="campo-departamento" class="input-texto">' + opcoesSelectHTML(estado.departamentos) + '</select>' +
     '<label>Responsável</label><input type="text" id="campo-int-responsavel" class="input-texto" placeholder="Seu nome">' +
@@ -930,18 +998,22 @@ function abrirModalNovaIntervencao(){
     campoDataHTML('campo-int-termino', 'Data Término', false) +
     '<p class="ajuda">Pode deixar Data Término em branco e preencher depois, ao encerrar.</p>' +
     '<label>Observações</label><textarea id="campo-observacoes" rows="3"></textarea>' +
+    campoFotosHTML() +
     '<div class="modal-acoes">' +
       '<button class="botao-primario" onclick="salvarNovaIntervencao()">Salvar</button>' +
       '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
     '</div>';
   abrirModal('Nova Intervenção Pontual', corpo);
+  iniciarFotosEdicao([]);
   camposDataAtivos['campo-int-inicio'] = ativarCampoData('campo-int-inicio', true);
   camposDataAtivos['campo-int-termino'] = ativarCampoData('campo-int-termino', false);
 }
 
 async function salvarNovaIntervencao(){
+  const etapa = document.getElementById('campo-etapa').value;
   const descricao = document.getElementById('campo-descricao').value.trim();
   const departamento = document.getElementById('campo-departamento').value;
+  if (!etapa) { alert('Selecione a Etapa (Início/Setup, Desenvolvimento ou Conclusão).'); return; }
   const responsavel = document.getElementById('campo-int-responsavel').value.trim();
   const observacoes = document.getElementById('campo-observacoes').value.trim();
   if (!descricao) { alert('Descreva a intervenção realizada.'); return; }
@@ -956,10 +1028,13 @@ async function salvarNovaIntervencao(){
   if (!dataInicio) { alert('Informe a data/hora de início da intervenção.'); return; }
 
   try {
+    if (fotosOcupadas()) { alert('Aguarde as fotos terminarem de carregar.'); return; }
     await db.doc('ocorrencias/' + estado.ocorrenciaId).collection('intervencoes').add({
-      descricao: descricao, departamento: departamento, responsavel: responsavel, dataInicio: dataInicio,
-      dataTermino: dataTermino || '', observacoes: observacoes, criadoEm: Date.now()
+      etapa: etapa, descricao: descricao, departamento: departamento, responsavel: responsavel, dataInicio: dataInicio,
+      dataTermino: dataTermino || '', observacoes: observacoes, fotos: fotosEdicao ? fotosEdicao.atuais.slice() : [], criadoEm: Date.now()
     });
+    await confirmarFotosEdicao();
+    await atualizarEtapaMacro(estado.ocorrenciaId);
     fecharModal();
   } catch (e) {
     alert('Não foi possível salvar: ' + e.message);
@@ -972,6 +1047,7 @@ function abrirModalEditarIntervencao(id){
   const jaEncerrada = !!i.dataTermino;
 
   const corpo =
+    '<label>Etapa</label><select id="campo-edit-etapa" class="input-texto">' + opcoesSelectHTML(ETAPAS, i.etapa || '') + '</select>' +
     '<label>Descrição</label><textarea id="campo-edit-descricao" rows="3">' + escapeHtml(i.descricao || '') + '</textarea>' +
     '<label>Departamento</label><select id="campo-edit-departamento" class="input-texto">' + opcoesSelectHTML(estado.departamentos, i.departamento || '') + '</select>' +
     '<label>Responsável</label><input type="text" id="campo-edit-responsavel" class="input-texto" value="' + escapeHtml(i.responsavel || '') + '">' +
@@ -979,16 +1055,20 @@ function abrirModalEditarIntervencao(id){
     campoDataHTML('campo-edit-termino', 'Data Término', !jaEncerrada, i.dataTermino || '') +
     '<p class="ajuda">Deixe marcado "usar data/hora atual" para encerrar o chamado agora.</p>' +
     '<label>Observações (solução)</label><textarea id="campo-edit-observacoes" rows="3">' + escapeHtml(i.observacoes || '') + '</textarea>' +
+    campoFotosHTML() +
     '<div class="modal-acoes">' +
       '<button class="botao-primario" onclick="salvarEdicaoIntervencao(\'' + id + '\')">Salvar</button>' +
       '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
     '</div>';
   abrirModal('Editar / Encerrar Intervenção', corpo);
+  iniciarFotosEdicao(i.fotos || []);
   camposDataAtivos['campo-edit-inicio'] = ativarCampoData('campo-edit-inicio', false);
   camposDataAtivos['campo-edit-termino'] = ativarCampoData('campo-edit-termino', !jaEncerrada);
 }
 
 async function salvarEdicaoIntervencao(id){
+  const etapa = document.getElementById('campo-edit-etapa').value;
+  if (!etapa) { alert('Selecione a Etapa (Início/Setup, Desenvolvimento ou Conclusão).'); return; }
   const descricao = document.getElementById('campo-edit-descricao').value.trim();
   const departamento = document.getElementById('campo-edit-departamento').value;
   const responsavel = document.getElementById('campo-edit-responsavel').value.trim();
@@ -1005,14 +1085,245 @@ async function salvarEdicaoIntervencao(id){
   if (!dataInicio) { alert('Informe a data/hora de início da intervenção.'); return; }
 
   try {
+    if (fotosOcupadas()) { alert('Aguarde as fotos terminarem de carregar.'); return; }
     await db.doc('ocorrencias/' + estado.ocorrenciaId).collection('intervencoes').doc(id).update({
-      descricao: descricao, departamento: departamento, responsavel: responsavel, dataInicio: dataInicio,
-      dataTermino: dataTermino || '', observacoes: observacoes
+      etapa: etapa, descricao: descricao, departamento: departamento, responsavel: responsavel, dataInicio: dataInicio,
+      dataTermino: dataTermino || '', observacoes: observacoes, fotos: fotosEdicao ? fotosEdicao.atuais.slice() : []
     });
+    await confirmarFotosEdicao();
+    await atualizarEtapaMacro(estado.ocorrenciaId);
     fecharModal();
   } catch (e) {
     alert('Não foi possível salvar: ' + e.message);
   }
+}
+
+// ------------------------------------------------------------------
+// Fotos
+// ------------------------------------------------------------------
+
+// Fotos do formulário aberto: atuais (as que ficam no registro), novas (escolhidas agora)
+// e removidas (que já estavam salvas e foram tiradas). Só valem ao tocar em Salvar.
+let fotosEdicao = null;
+
+function idsDasFotos(fotos){ return (fotos || []).map(f => f && f.id).filter(Boolean); }
+
+function gradeFotosHTML(fotos, funcaoRemover){
+  return '<div class="fotos-grade">' + (fotos || []).map(f =>
+    '<div class="foto-item">' +
+      '<img data-foto-id="' + escapeHtml(f.id) + '" alt="Foto" hidden onclick="abrirFotoGrande(\'' + escapeHtml(f.id) + '\')">' +
+      '<div class="foto-espera">Aguardando sincronização</div>' +
+      (funcaoRemover ? '<button type="button" class="foto-remover" title="Remover foto" onclick="event.stopPropagation(); ' + funcaoRemover + '(\'' + escapeHtml(f.id) + '\')">✕</button>' : '') +
+    '</div>'
+  ).join('') + '</div>';
+}
+
+function botoesFotosHTML(destino){
+  return '<div class="fotos-botoes">' +
+      '<button type="button" class="botao-secundario" onclick="document.getElementById(\'fotos-camera-' + destino + '\').click()">📷 Tirar foto</button>' +
+      '<button type="button" class="botao-secundario" onclick="document.getElementById(\'fotos-galeria-' + destino + '\').click()">🖼️ Galeria</button>' +
+    '</div>' +
+    '<p class="fotos-aviso" id="fotos-aviso-' + destino + '"></p>' +
+    '<input type="file" id="fotos-camera-' + destino + '" accept="image/*" capture="environment" hidden onchange="receberFotos(this, \'' + destino + '\')">' +
+    '<input type="file" id="fotos-galeria-' + destino + '" accept="image/*" multiple hidden onchange="receberFotos(this, \'' + destino + '\')">';
+}
+
+function campoFotosHTML(){
+  return '<label>Fotos</label><div id="fotos-edicao-grade"></div>' + botoesFotosHTML('form');
+}
+
+// Carrega as imagens guardadas no aparelho nas miniaturas que ainda estão vazias
+async function hidratarFotos(raiz){
+  if (!window.Fotos || !raiz) return;
+  const imgs = raiz.querySelectorAll('img[data-foto-id]');
+  for (const img of imgs) {
+    if (img.getAttribute('src')) continue;
+    try {
+      const u = await Fotos.url(img.getAttribute('data-foto-id'));
+      if (u) {
+        img.src = u;
+        img.hidden = false;
+        const espera = img.parentNode && img.parentNode.querySelector('.foto-espera');
+        if (espera) espera.remove();
+      }
+    } catch (e) { console.warn(e); }
+  }
+}
+
+function abrirFotoGrande(id){
+  Fotos.url(id).then(u => {
+    if (!u) return;
+    document.getElementById('foto-grande').src = u;
+    document.getElementById('foto-overlay').classList.add('aberto');
+  });
+}
+function fecharFotoGrande(){
+  document.getElementById('foto-overlay').classList.remove('aberto');
+  document.getElementById('foto-grande').removeAttribute('src');
+}
+
+function iniciarFotosEdicao(fotos){
+  fotosEdicao = { atuais: (fotos || []).map(f => Object.assign({}, f)), novas: [], removidas: [], ocupado: 0 };
+  renderFotosEdicao();
+}
+
+function renderFotosEdicao(){
+  const el = document.getElementById('fotos-edicao-grade');
+  if (!el || !fotosEdicao) return;
+  el.innerHTML = fotosEdicao.atuais.length ? gradeFotosHTML(fotosEdicao.atuais, 'removerFotoEdicao') : '';
+  hidratarFotos(el);
+}
+
+function fotosOcupadas(){ return !!(fotosEdicao && fotosEdicao.ocupado > 0); }
+
+function removerFotoEdicao(id){
+  if (!fotosEdicao) return;
+  fotosEdicao.atuais = fotosEdicao.atuais.filter(f => f.id !== id);
+  if (fotosEdicao.novas.includes(id)) {
+    fotosEdicao.novas = fotosEdicao.novas.filter(x => x !== id);
+    Fotos.descartar([id]);
+  } else {
+    fotosEdicao.removidas.push(id);
+  }
+  renderFotosEdicao();
+}
+
+// Depois que o registro foi salvo: novas fotos entram na fila de envio, removidas são apagadas
+async function confirmarFotosEdicao(){
+  if (!fotosEdicao || !window.Fotos) { fotosEdicao = null; return; }
+  const ed = fotosEdicao;
+  fotosEdicao = null;
+  await Fotos.marcarEnvio(ed.novas.filter(id => ed.atuais.some(f => f.id === id)));
+  await Fotos.apagar(ed.removidas);
+}
+
+// Formulário cancelado: descarta as fotos escolhidas nele
+function descartarFotosEdicao(){
+  if (!fotosEdicao || !window.Fotos) { fotosEdicao = null; return; }
+  const novas = fotosEdicao.novas;
+  fotosEdicao = null;
+  Fotos.descartar(novas);
+}
+
+async function receberFotos(input, destino){
+  const arquivos = Array.from(input.files || []);
+  input.value = '';
+  if (!arquivos.length || !window.Fotos) return;
+  const aviso = document.getElementById('fotos-aviso-' + destino);
+  const ed = destino === 'form' ? fotosEdicao : null;
+  if (ed) ed.ocupado++;
+  const novas = [];
+  try {
+    for (let k = 0; k < arquivos.length; k++) {
+      if (aviso) aviso.textContent = 'Processando foto ' + (k + 1) + ' de ' + arquivos.length + '...';
+      try {
+        novas.push(await Fotos.adicionarArquivo(arquivos[k]));
+      } catch (e) {
+        alert(e && e.message ? e.message : 'Não foi possível carregar a foto.');
+      }
+    }
+  } finally {
+    if (ed) ed.ocupado--;
+    if (aviso) aviso.textContent = '';
+  }
+  if (!novas.length) return;
+
+  if (destino === 'form') {
+    if (fotosEdicao !== ed) { Fotos.descartar(novas.map(f => f.id)); return; } // formulário fechado no meio
+    novas.forEach(f => { ed.atuais.push(f); ed.novas.push(f.id); });
+    renderFotosEdicao();
+  } else {
+    // Fotos da ocorrência macro: salvam na hora
+    const id = estado.ocorrenciaId;
+    try {
+      const snap = await db.doc('ocorrencias/' + id).get();
+      if (!snap.exists) throw new Error('Ocorrência não encontrada.');
+      const atuais = snap.data().fotos || [];
+      await db.doc('ocorrencias/' + id).update({ fotos: atuais.concat(novas) });
+      await Fotos.marcarEnvio(novas.map(f => f.id));
+    } catch (e) {
+      Fotos.descartar(novas.map(f => f.id));
+      alert('Não foi possível salvar as fotos: ' + (e && e.message ? e.message : e));
+    }
+  }
+}
+
+async function removerFotoMacro(fotoId){
+  if (!confirm('Remover esta foto da ocorrência?')) return;
+  const id = estado.ocorrenciaId;
+  try {
+    const snap = await db.doc('ocorrencias/' + id).get();
+    if (!snap.exists) return;
+    const restantes = (snap.data().fotos || []).filter(f => f.id !== fotoId);
+    await db.doc('ocorrencias/' + id).update({ fotos: restantes });
+    await Fotos.apagar([fotoId]);
+  } catch (e) {
+    alert('Não foi possível remover: ' + (e && e.message ? e.message : e));
+  }
+}
+
+// ------------------------------------------------------------------
+// Relatório Word (geral ou de uma ocorrência macro)
+// ------------------------------------------------------------------
+
+async function gerarRelatorioWord(botao, ocorrenciaId){
+  if (typeof JSZip === 'undefined' || !window.RelatorioWord) { alert('O gerador de Word ainda não carregou. Recarregue o app e tente de novo.'); return; }
+  const textoOriginal = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = 'Gerando relatório...';
+  try {
+    let lista;
+    if (ocorrenciaId) {
+      const snap = await db.doc('ocorrencias/' + ocorrenciaId).get();
+      if (!snap.exists) throw new Error('Ocorrência não encontrada.');
+      lista = [Object.assign({ id: ocorrenciaId }, snap.data())];
+    } else {
+      const s = await db.collection('ocorrencias').orderBy('codigo').get();
+      lista = s.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    }
+    for (const o of lista) {
+      const si = await db.doc('ocorrencias/' + o.id).collection('intervencoes').orderBy('criadoEm', 'asc').get();
+      o.intervencoes = si.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    }
+
+    const blob = await RelatorioWord.gerar({
+      tipo: ocorrenciaId ? 'ocorrencia' : 'geral',
+      ocorrencias: lista,
+      geradoEm: formatarDataAtual(),
+      obterFoto: async (id) => {
+        const f = window.Fotos ? await Fotos.obter(id) : null;
+        if (!f || !f.blob) return null;
+        return { dados: await f.blob.arrayBuffer(), larg: f.larg, alt: f.alt };
+      }
+    });
+
+    const nome = ocorrenciaId
+      ? 'relatorio_' + String(lista[0].codigo || 'ocorrencia').replace(/[^\w.-]+/g, '_') + '_' + timestampArquivo() + '.docx'
+      : 'relatorio_geral_' + timestampArquivo() + '.docx';
+    await entregarArquivo(nome, blob);
+  } catch (e) {
+    alert('Não foi possível gerar o relatório: ' + (e && e.message ? e.message : e));
+  } finally {
+    botao.disabled = false;
+    botao.textContent = textoOriginal;
+  }
+}
+
+// No iPhone o download direto não funciona bem no app instalado: usa o menu Compartilhar.
+async function entregarArquivo(nome, blob){
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && navigator.canShare) {
+    try {
+      const arquivo = new File([blob], nome, { type: blob.type });
+      if (navigator.canShare({ files: [arquivo] })) {
+        await navigator.share({ files: [arquivo], title: nome });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  salvarArquivo(nome, blob);
 }
 
 document.addEventListener('DOMContentLoaded', iniciarApp);
