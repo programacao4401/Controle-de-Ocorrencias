@@ -414,7 +414,25 @@ function formatarDataAtual(){
 }
 
 function validarFormatoData(texto){
-  return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(texto);
+  const m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/.exec(texto);
+  if (!m) return false;
+  const d = +m[1], mes = +m[2], a = +m[3], h = +m[4], min = +m[5];
+  const dt = new Date(a, mes - 1, d, h, min);
+  return dt.getFullYear() === a && dt.getMonth() === mes - 1 && dt.getDate() === d && h < 24 && min < 60;
+}
+
+function dataParaNumero(texto){
+  const m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/.exec(texto || '');
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime() : null;
+}
+
+function conferirInicioTermino(inicio, termino){
+  const a = dataParaNumero(inicio), b = dataParaNumero(termino);
+  if (a !== null && b !== null && b < a) {
+    alert('A Data Término (' + termino + ') está antes da Data Início (' + inicio + '). Corrija uma das duas.');
+    return false;
+  }
+  return true;
 }
 
 // ------------------------------------------------------------------
@@ -439,8 +457,10 @@ function ativarCampoData(id, autoDefault){
   const input = document.getElementById(id + '-input');
   const checkbox = document.getElementById(id + '-auto');
   let timer = null;
+  let valorManual = input.value;
 
   function ligarAuto(){
+    valorManual = input.value;
     input.value = formatarDataAtual();
     input.disabled = true;
     timer = setInterval(() => { input.value = formatarDataAtual(); }, 1000);
@@ -455,7 +475,7 @@ function ativarCampoData(id, autoDefault){
       ligarAuto();
     } else {
       desligarAuto();
-      input.value = '';
+      input.value = valorManual;
       input.focus();
     }
   });
@@ -474,7 +494,7 @@ function ativarCampoData(id, autoDefault){
       if (!validarFormatoData(texto)) {
         const rotuloEl = document.querySelector('[data-campo="' + id + '"] label');
         const rotulo = rotuloEl ? rotuloEl.textContent : 'data';
-        throw new Error('Data/hora inválida em "' + rotulo + '". Use o formato dd/mm/aaaa hh:mm, por exemplo 14/09/2026 08:30.');
+        throw new Error('Data/hora inválida em "' + rotulo + '". Use o formato dd/mm/aaaa hh:mm com uma data existente, por exemplo 14/09/2026 08:30.');
       }
       return texto;
     },
@@ -946,6 +966,8 @@ async function salvarNovaOcorrencia(){
     dataInicio = camposDataAtivos['campo-inicio'].obterValor();
     dataTermino = camposDataAtivos['campo-termino'].obterValor();
   } catch (e) { alert(e.message); return; }
+  if (!dataInicio) { alert('Informe a Data Início ou marque "Usar data/hora atual".'); return; }
+  if (!conferirInicioTermino(dataInicio, dataTermino)) return;
 
   try {
     const existentes = await db.collection('ocorrencias').where('codigo', '==', codigo).limit(1).get();
@@ -959,19 +981,21 @@ async function salvarNovaOcorrencia(){
 
 function abrirModalEncerrarOcorrencia(){
   const corpo =
-    campoDataHTML('campo-encerrar-termino', 'Data Término', true) +
+    campoDataHTML('campo-encerrar-termino', 'Data Término', false) +
+    '<p class="ajuda">Digite a data/hora em que a ocorrência terminou ou marque "Usar data/hora atual".</p>' +
     '<div class="modal-acoes">' +
       '<button class="botao-primario" onclick="confirmarEncerrarOcorrencia()">Confirmar</button>' +
       '<button class="botao-secundario" onclick="fecharModal()">Cancelar</button>' +
     '</div>';
   abrirModal('Encerrar Ocorrência', corpo);
-  camposDataAtivos['campo-encerrar-termino'] = ativarCampoData('campo-encerrar-termino', true);
+  camposDataAtivos['campo-encerrar-termino'] = ativarCampoData('campo-encerrar-termino', false);
 }
 
 async function confirmarEncerrarOcorrencia(){
   let dataTermino;
   try { dataTermino = camposDataAtivos['campo-encerrar-termino'].obterValor(); } catch (e) { alert(e.message); return; }
-  if (!dataTermino) { alert('Informe a data de término.'); return; }
+  if (!dataTermino) { alert('Informe a data de término ou marque "Usar data/hora atual".'); return; }
+  if (estado.ocorrenciaAtual && !conferirInicioTermino(estado.ocorrenciaAtual.dataInicio, dataTermino)) return;
   try {
     await db.doc('ocorrencias/' + estado.ocorrenciaId).update({ dataTermino: dataTermino });
     fecharModal();
@@ -1025,7 +1049,8 @@ async function salvarNovaIntervencao(){
     dataInicio = camposDataAtivos['campo-int-inicio'].obterValor();
     dataTermino = camposDataAtivos['campo-int-termino'].obterValor();
   } catch (e) { alert(e.message); return; }
-  if (!dataInicio) { alert('Informe a data/hora de início da intervenção.'); return; }
+  if (!dataInicio) { alert('Informe a Data Início ou marque "Usar data/hora atual".'); return; }
+  if (!conferirInicioTermino(dataInicio, dataTermino)) return;
 
   try {
     if (fotosOcupadas()) { alert('Aguarde as fotos terminarem de carregar.'); return; }
@@ -1044,7 +1069,6 @@ async function salvarNovaIntervencao(){
 function abrirModalEditarIntervencao(id){
   const i = estado.intervencoes.find(x => x.id === id);
   if (!i) return;
-  const jaEncerrada = !!i.dataTermino;
 
   const corpo =
     '<label>Etapa</label><select id="campo-edit-etapa" class="input-texto">' + opcoesSelectHTML(ETAPAS, i.etapa || '') + '</select>' +
@@ -1052,8 +1076,8 @@ function abrirModalEditarIntervencao(id){
     '<label>Departamento</label><select id="campo-edit-departamento" class="input-texto">' + opcoesSelectHTML(estado.departamentos, i.departamento || '') + '</select>' +
     '<label>Responsável</label><input type="text" id="campo-edit-responsavel" class="input-texto" value="' + escapeHtml(i.responsavel || '') + '">' +
     campoDataHTML('campo-edit-inicio', 'Data Início', false, i.dataInicio || '') +
-    campoDataHTML('campo-edit-termino', 'Data Término', !jaEncerrada, i.dataTermino || '') +
-    '<p class="ajuda">Deixe marcado "usar data/hora atual" para encerrar o chamado agora.</p>' +
+    campoDataHTML('campo-edit-termino', 'Data Término', false, i.dataTermino || '') +
+    '<p class="ajuda">Para encerrar, digite a data/hora de término (pode ser uma hora que já passou) ou marque "Usar data/hora atual". Deixe em branco se a intervenção continua aberta.</p>' +
     '<label>Observações (solução)</label><textarea id="campo-edit-observacoes" rows="3">' + escapeHtml(i.observacoes || '') + '</textarea>' +
     campoFotosHTML() +
     '<div class="modal-acoes">' +
@@ -1063,7 +1087,7 @@ function abrirModalEditarIntervencao(id){
   abrirModal('Editar / Encerrar Intervenção', corpo);
   iniciarFotosEdicao(i.fotos || []);
   camposDataAtivos['campo-edit-inicio'] = ativarCampoData('campo-edit-inicio', false);
-  camposDataAtivos['campo-edit-termino'] = ativarCampoData('campo-edit-termino', !jaEncerrada);
+  camposDataAtivos['campo-edit-termino'] = ativarCampoData('campo-edit-termino', false);
 }
 
 async function salvarEdicaoIntervencao(id){
@@ -1082,7 +1106,8 @@ async function salvarEdicaoIntervencao(id){
     dataInicio = camposDataAtivos['campo-edit-inicio'].obterValor();
     dataTermino = camposDataAtivos['campo-edit-termino'].obterValor();
   } catch (e) { alert(e.message); return; }
-  if (!dataInicio) { alert('Informe a data/hora de início da intervenção.'); return; }
+  if (!dataInicio) { alert('Informe a Data Início ou marque "Usar data/hora atual".'); return; }
+  if (!conferirInicioTermino(dataInicio, dataTermino)) return;
 
   try {
     if (fotosOcupadas()) { alert('Aguarde as fotos terminarem de carregar.'); return; }

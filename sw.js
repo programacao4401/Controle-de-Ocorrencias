@@ -3,7 +3,7 @@
 // guardada se estiver offline. A biblioteca de Excel (CDN) é guardada na primeira vez.
 // Chamadas ao Google (login e Drive) nunca passam por aqui.
 
-const VERSAO = 'v3';
+const VERSAO = 'v4';
 const CACHE = 'ocorrencias-' + VERSAO;
 const ARQUIVOS = ['./', 'index.html', 'config.js', 'drive-sync.js', 'fotos.js', 'relatorio-word.js', 'jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
