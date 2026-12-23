@@ -85,3 +85,8 @@ Arquivos novos: `fotos.js`, `relatorio-word.js`, `jszip.min.js`.
 
 - **Etapa** obrigatória em cada intervenção: Início/Setup, Desenvolvimento ou Conclusão. A ocorrência macro mostra a "Etapa atual", que é a da intervenção registrada mais recentemente.
 - Os relatórios Word e Excel incluem a etapa. No Word, cada intervenção fica em uma página com o título "Intervenção N de M · Etapa", seguida do texto e das fotos dela.
+
+## Versão 5
+
+- **Pasta "Ocorrências finalizadas"**: a tela inicial mostra só as ocorrências abertas. As encerradas (inclusive as antigas) ficam na pasta, da mais recente para a mais antiga, com busca. Uma ocorrência encerrada por engano pode ser reaberta pelo botão "Reabrir Ocorrência".
+- **Botão Voltar do celular**: fecha a foto ampliada ou o formulário aberto, ou volta uma tela. Só na tela inicial ele fecha o app.

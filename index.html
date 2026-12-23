@@ -137,6 +137,10 @@
   .linha-botoes .botao-secundario{ flex:1; }
   .tag-etapa{ background: #e8efff; color: #1d4ed8; }
   .tag-etapa-conclusao{ background: var(--cor-tag-encerrada-fundo); color: var(--cor-tag-encerrada-texto); }
+  .card-pasta{ display:flex; align-items:center; justify-content:space-between; background: var(--cor-secundaria); border:1px dashed var(--cor-borda); }
+  .card-pasta strong{ font-size:1rem; }
+  .card-pasta .contador{ background: var(--cor-tag-encerrada-fundo); color: var(--cor-tag-encerrada-texto); border-radius:12px; padding:2px 10px; font-size:0.85rem; font-weight:600; }
+  .busca-finalizadas{ margin-bottom:10px; }
   .card-fotos{ font-size:0.78rem; color: var(--cor-ajuda); margin-top:4px; }
 </style>
 </head>
@@ -513,6 +517,7 @@ async function iniciarApp(){
   }
   assinarListas();
   assinarOcorrencias();
+  iniciarNavegacao();
   renderHome();
   if (window.Fotos) Fotos.aoMudar(() => hidratarFotos(document));
   if (window.DriveSync) DriveSync.iniciar(db);
@@ -609,6 +614,7 @@ function assinarOcorrencias(){
   unsub.ocorrencias = db.collection('ocorrencias').orderBy('codigo').onSnapshot(snap => {
     estado.ocorrencias = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
     if (estado.view === 'home') renderHome();
+    else if (estado.view === 'finalizadas') renderFinalizadas();
   }, e => console.error(e));
 }
 
@@ -626,11 +632,17 @@ function renderHome(){
   estado.view = 'home';
   estado.ocorrenciaId = null;
 
-  const cards = estado.ocorrencias.map(cardOcorrenciaHTML).join('') || '<p class="vazio">Nenhuma ocorrência cadastrada ainda.</p>';
+  const abertas = estado.ocorrencias.filter(o => !o.dataTermino);
+  const nFinalizadas = estado.ocorrencias.length - abertas.length;
+  const pasta =
+    '<div class="card card-pasta" onclick="navegar(\'finalizadas\')">' +
+      '<strong>📁 Ocorrências finalizadas</strong><span class="contador">' + nFinalizadas + '</span>' +
+    '</div>';
+  const cards = pasta + (abertas.map(cardOcorrenciaHTML).join('') || '<p class="vazio">Nenhuma ocorrência aberta.</p>');
   document.getElementById('conteudo').innerHTML =
     '<div class="topo-acoes"><button class="botao-primario" onclick="abrirModalNovaOcorrencia()">+ Nova Ocorrência Macro</button></div>' +
     '<div class="topo-acoes linha-botoes"><button class="botao-secundario" onclick="gerarRelatorioWord(this, null)">📄 Relatório Word (Geral)</button><button class="botao-secundario" onclick="gerarRelatorioExcel(this)">⬇ Relatório Excel</button></div>' +
-    '<div class="topo-acoes"><button class="botao-secundario" onclick="abrirGerenciarListas()">⚙ Gerenciar Máquinas e Departamentos</button></div>' +
+    '<div class="topo-acoes"><button class="botao-secundario" onclick="navegar(\'listas\')">⚙ Gerenciar Máquinas e Departamentos</button></div>' +
     '<div class="topo-acoes" style="display:flex; gap:8px;"><button class="botao-secundario" onclick="exportarBackup()">💾 Salvar backup</button><button class="botao-secundario" onclick="document.getElementById(\'arquivo-backup\').click()">📂 Restaurar backup</button></div>' +
     '<input type="file" id="arquivo-backup" accept="application/json,.json" style="display:none" onchange="importarBackup(this)">' +
     '<div class="lista-cards">' + cards + '</div>';
@@ -641,7 +653,7 @@ function cardOcorrenciaHTML(o){
     ? '<span class="tag tag-encerrada">Encerrada</span>'
     : '<span class="tag tag-aberta">Aberta</span>';
   return '' +
-    '<div class="card" onclick="abrirDetalhe(\'' + o.id + '\')">' +
+    '<div class="card" data-busca="' + escapeHtml(((o.codigo || '') + ' ' + (o.maquina || '') + ' ' + (o.responsavel || '')).toLowerCase()) + '" onclick="navegar(\'detail\', \'' + o.id + '\')">' +
       '<div class="card-cabecalho"><strong>' + escapeHtml(o.codigo) + '</strong><div class="card-acoes">' + status + '<button class="botao-excluir" onclick="event.stopPropagation(); confirmarExcluirOcorrencia(\'' + o.id + '\')" title="Excluir ocorrência">🗑️</button></div></div>' +
       '<div class="card-linha">Máquina: ' + escapeHtml(o.maquina) + '</div>' +
       '<div class="card-linha">Responsável: ' + escapeHtml(o.responsavel || '-') + '</div>' +
@@ -658,6 +670,35 @@ function contagemFotosHTML(fotos){
 }
 
 // ------------------------------------------------------------------
+// Tela: pasta de Ocorrências Macro finalizadas
+// ------------------------------------------------------------------
+
+function renderFinalizadas(){
+  limparAssinaturaDetalhe();
+  estado.view = 'finalizadas';
+  estado.ocorrenciaId = null;
+  const lista = estado.ocorrencias.filter(o => o.dataTermino)
+    .sort((a, b) => (dataParaNumero(b.dataTermino) || 0) - (dataParaNumero(a.dataTermino) || 0));
+  const cards = lista.map(cardOcorrenciaHTML).join('') || '<p class="vazio">Nenhuma ocorrência finalizada.</p>';
+  document.getElementById('conteudo').innerHTML =
+    '<button class="botao-voltar" onclick="voltar()">&larr; Voltar</button>' +
+    '<div class="cabecalho-detalhe"><h2>📁 Ocorrências finalizadas</h2>' +
+      '<p class="ajuda">Ocorrências encerradas, da mais recente para a mais antiga. Ao encerrar uma ocorrência, ela vem para cá.</p></div>' +
+    (lista.length ? '<input type="search" id="busca-finalizadas" class="input-texto busca-finalizadas" placeholder="Buscar por código, máquina ou responsável" oninput="filtrarFinalizadas(this.value)">' : '') +
+    '<div class="lista-cards" id="lista-finalizadas">' + cards + '</div>';
+  const busca = document.getElementById('busca-finalizadas');
+  if (busca && estado.buscaFinalizadas) { busca.value = estado.buscaFinalizadas; filtrarFinalizadas(busca.value); }
+}
+
+function filtrarFinalizadas(texto){
+  estado.buscaFinalizadas = texto;
+  const t = (texto || '').trim().toLowerCase();
+  document.querySelectorAll('#lista-finalizadas .card').forEach(c => {
+    c.style.display = !t || (c.getAttribute('data-busca') || '').includes(t) ? '' : 'none';
+  });
+}
+
+// ------------------------------------------------------------------
 // Tela Detalhe: uma Ocorrência Macro e suas Intervenções
 // ------------------------------------------------------------------
 
@@ -670,7 +711,7 @@ function abrirDetalhe(id){
 function assinarDetalhe(id){
   limparAssinaturaDetalhe();
   unsub.ocorrenciaAtual = db.doc('ocorrencias/' + id).onSnapshot(snap => {
-    if (!snap.exists) { renderHome(); return; }
+    if (!snap.exists) { voltar(); return; }
     estado.ocorrenciaAtual = Object.assign({ id: snap.id }, snap.data());
     renderDetalhe();
   }, e => console.error(e));
@@ -687,7 +728,7 @@ function renderDetalhe(){
   const cards = estado.intervencoes.map(cardIntervencaoHTML).join('') || '<p class="vazio">Nenhuma intervenção registrada.</p>';
 
   document.getElementById('conteudo').innerHTML =
-    '<button class="botao-voltar" onclick="renderHome()">&larr; Voltar</button>' +
+    '<button class="botao-voltar" onclick="voltar()">&larr; Voltar</button>' +
     '<div class="cabecalho-detalhe">' +
       '<h2>' + escapeHtml(o.codigo) + '</h2>' +
       '<div class="card-linha">Máquina: ' + escapeHtml(o.maquina) + '</div>' +
@@ -695,7 +736,9 @@ function renderDetalhe(){
       '<div class="card-linha">Início: ' + escapeHtml(o.dataInicio || '-') + '</div>' +
       (o.etapaAtual ? '<div class="card-linha">Etapa atual: ' + tagEtapaHTML(o.etapaAtual) + '</div>' : '') +
       '<div class="card-linha">Término: ' + escapeHtml(o.dataTermino || '-') + ' ' + (encerrada ? '<span class="tag tag-encerrada">Encerrada</span>' : '<span class="tag tag-aberta">Aberta</span>') + '</div>' +
-      (encerrada ? '' : '<button class="botao-secundario" onclick="abrirModalEncerrarOcorrencia()">Encerrar Ocorrência</button>') +
+      (encerrada
+        ? '<p class="ajuda">Esta ocorrência está na pasta de finalizadas.</p><button class="botao-secundario" onclick="reabrirOcorrencia()">Reabrir Ocorrência</button>'
+        : '<button class="botao-secundario" onclick="abrirModalEncerrarOcorrencia()">Encerrar Ocorrência</button>') +
     '</div>' +
     '<div class="cabecalho-detalhe">' +
       '<strong>Fotos da ocorrência</strong>' +
@@ -739,7 +782,7 @@ function renderListas(){
   const itensDepartamentos = estado.departamentos.map((v, idx) => itemListaHTML(v, 'departamento', idx)).join('') || '<p class="vazio">Nenhum departamento cadastrado.</p>';
 
   document.getElementById('conteudo').innerHTML =
-    '<button class="botao-voltar" onclick="renderHome()">&larr; Voltar</button>' +
+    '<button class="botao-voltar" onclick="voltar()">&larr; Voltar</button>' +
     '<div class="cabecalho-detalhe">' +
       '<h2>Máquinas</h2>' +
       '<p class="ajuda">Só os valores cadastrados aqui aparecem para escolha ao abrir uma ocorrência.</p>' +
@@ -820,12 +863,18 @@ function opcoesSelectHTML(valores, atual){
 // ------------------------------------------------------------------
 
 function abrirModal(titulo, corpoHTML){
+  if (!modalNoHistorico) { modalNoHistorico = true; empilharCamada('modal'); }
   document.getElementById('modal-titulo').textContent = titulo;
   document.getElementById('modal-corpo').innerHTML = corpoHTML;
   document.getElementById('modal-overlay').classList.add('aberto');
 }
 
 function fecharModal(){
+  fecharModalInterno();
+  if (modalNoHistorico) { modalNoHistorico = false; recuarSilencioso(1); }
+}
+
+function fecharModalInterno(){
   descartarFotosEdicao();
   document.getElementById('modal-overlay').classList.remove('aberto');
   document.getElementById('modal-corpo').innerHTML = '';
@@ -853,6 +902,13 @@ async function atualizarEtapaMacro(ocorrenciaId){
   const comEtapa = ints.docs.map(d => d.data()).filter(i => i.etapa);
   const etapa = comEtapa.length ? comEtapa[0].etapa : '';
   if ((snap.data().etapaAtual || '') !== etapa) await ref.update({ etapaAtual: etapa });
+}
+
+async function reabrirOcorrencia(){
+  const o = estado.ocorrenciaAtual;
+  if (!o || !confirm('Reabrir a ocorrência ' + o.codigo + '? Ela sai da pasta de finalizadas e volta para a tela inicial.')) return;
+  try { await db.doc('ocorrencias/' + o.id).update({ dataTermino: '' }); }
+  catch (e) { alert('Não foi possível reabrir: ' + (e && e.message ? e.message : e)); }
 }
 
 const SENHA_EXCLUSAO = 'Neodent@2026';
@@ -1178,11 +1234,17 @@ async function hidratarFotos(raiz){
 function abrirFotoGrande(id){
   Fotos.url(id).then(u => {
     if (!u) return;
+    if (!fotoNoHistorico) { fotoNoHistorico = true; empilharCamada('foto'); }
     document.getElementById('foto-grande').src = u;
     document.getElementById('foto-overlay').classList.add('aberto');
   });
 }
 function fecharFotoGrande(){
+  fecharFotoGrandeInterno();
+  if (fotoNoHistorico) { fotoNoHistorico = false; recuarSilencioso(1); }
+}
+
+function fecharFotoGrandeInterno(){
   document.getElementById('foto-overlay').classList.remove('aberto');
   document.getElementById('foto-grande').removeAttribute('src');
 }
@@ -1350,6 +1412,109 @@ async function entregarArquivo(nome, blob){
   }
   salvarArquivo(nome, blob);
 }
+
+
+// ------------------------------------------------------------------
+// Navegação e botão "Voltar" do celular
+// ------------------------------------------------------------------
+// Cada tela aberta (finalizadas, detalhe, listas), cada formulário e a foto ampliada
+// entram no histórico do navegador. O "Voltar" do celular fecha a camada de cima ou
+// volta uma tela. Na tela inicial não há nada para voltar, e o app fecha.
+
+let modalNoHistorico = false;
+let fotoNoHistorico = false;
+const filaIgnorar = [];
+let navPendente = Promise.resolve();
+
+function nivelAtual(){ return (history.state && history.state.nivel) || 0; }
+
+function mostrarTela(tela, id){
+  if (tela === 'detail' && id) {
+    estado.view = 'detail';
+    estado.ocorrenciaId = id;
+    estado.ocorrenciaAtual = null;
+    estado.intervencoes = [];
+    assinarDetalhe(id);
+  } else if (tela === 'finalizadas') {
+    renderFinalizadas();
+  } else if (tela === 'listas') {
+    limparAssinaturaDetalhe();
+    estado.view = 'listas';
+    renderListas();
+  } else {
+    renderHome();
+  }
+}
+
+function navegar(tela, id){
+  const rolagem = window.scrollY;
+  if (tela === 'finalizadas' && estado.view !== 'detail') estado.buscaFinalizadas = '';
+  mostrarTela(tela, id);
+  window.scrollTo(0, 0);
+  navPendente = navPendente.then(() => {
+    history.replaceState(Object.assign({}, history.state || { nivel: 0, tela: 'home' }, { rolagem: rolagem }), '');
+    history.pushState({ nivel: nivelAtual() + 1, tela: tela, id: id || null }, '');
+  });
+}
+
+// Botão "← Voltar" da tela: faz o mesmo que o Voltar do celular
+function voltar(){
+  navPendente.then(() => {
+    if (nivelAtual() > 0) history.back();
+    else renderHome();
+  });
+}
+
+function empilharCamada(camada){
+  navPendente = navPendente.then(() => {
+    const atual = history.state || { nivel: 0, tela: 'home' };
+    history.pushState({ nivel: nivelAtual() + 1, tela: atual.tela, id: atual.id || null, camada: camada }, '');
+  });
+}
+
+// Volta no histórico sem mudar a tela (usado quando a camada já foi fechada por um botão)
+function recuarSilencioso(n){
+  navPendente = navPendente.then(() => new Promise(ok => {
+    let feito = false;
+    const fim = () => {
+      if (feito) return;
+      feito = true;
+      const i = filaIgnorar.indexOf(fim);
+      if (i >= 0) filaIgnorar.splice(i, 1);
+      ok();
+    };
+    filaIgnorar.push(fim);
+    history.go(-n);
+    setTimeout(fim, 1000);
+  }));
+  return navPendente;
+}
+
+window.addEventListener('popstate', ev => {
+  if (filaIgnorar.length) { filaIgnorar[0](); return; }
+  const s = ev.state || { nivel: 0, tela: 'home' };
+  if (fotoNoHistorico && s.camada !== 'foto') { fotoNoHistorico = false; fecharFotoGrandeInterno(); }
+  if (modalNoHistorico && s.camada !== 'modal' && s.camada !== 'foto') { modalNoHistorico = false; fecharModalInterno(); }
+  if (s.camada) return;
+  const mesmaTela = s.tela === estado.view && (s.tela !== 'detail' || s.id === estado.ocorrenciaId);
+  if (!mesmaTela) {
+    mostrarTela(s.tela, s.id);
+    const y = s.rolagem || 0;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }
+});
+
+function iniciarNavegacao(){
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const n = nivelAtual();
+  if (n > 0) {
+    // App recarregado no meio da navegação: volta o histórico para a tela inicial
+    recuarSilencioso(n).then(() => history.replaceState({ nivel: 0, tela: 'home' }, ''));
+  } else {
+    history.replaceState({ nivel: 0, tela: 'home' }, '');
+  }
+}
+
 
 document.addEventListener('DOMContentLoaded', iniciarApp);
 </script>
